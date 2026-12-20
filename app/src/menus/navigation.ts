@@ -27,6 +27,7 @@ import {newFileInTree} from "../util/newFile";
 import {deleteFile, deleteDocTreeItems, deleteNotebooks} from "../editor/deleteFile";
 /// #if !MOBILE
 import {openFileById} from "../editor/util";
+import {deleteChildDocs} from "../editor/deleteFile";
 /// #endif
 import {getDockByType} from "../layout/tabUtil";
 import {Files} from "../layout/dock/Files";
@@ -986,6 +987,17 @@ export const initDocumentMenu = (app: App, options: {
                 deleteFile(notebookId, pathString);
             }
         }).element);
+        /// #if !MOBILE
+        window.siyuan.menus.menu.append(new MenuItem({
+            id: "deleteAllSubDocs",
+            ignore: isBoxDoc || !(subFileCount > 0),
+            icon: "iconTrashcan",
+            label: window.siyuan.languages.deleteAllSubDocs,
+            click: () => {
+                void deleteChildDocs(notebookId, pathString, name);
+            }
+        }).element);
+        /// #endif
         window.siyuan.menus.menu.append(new MenuItem({id: "separator_2", type: "separator"}).element);
         if (!isBoxDoc) {
             window.siyuan.menus.menu.append(renameMenu({

@@ -7,6 +7,43 @@ import {Constants} from "../constants";
 import {checkBlockRef, getBlockRefWarningHTML} from "../util/checkBlockRef";
 import {getDocTreeDeleteItems} from "../menus/navigationSelection";
 import {getDocTreeItem} from "../layout/dock/docTree/rowData";
+/// #if !MOBILE
+import {childDeletePaths} from "../protyle/header/childDocs";
+import {showMessage} from "../dialog/message";
+
+export const deleteChildDocs = async (notebook: string, path: string, parent: string, selected?: ReadonlySet<string>) => {
+    if (window.siyuan.config.readonly || !path?.endsWith(".sy") || selected?.size === 0) return;
+    const lang = window.siyuan.languages;
+    const response = await fetchSyncPost("/api/filetree/listDocsByPath", {
+        notebook, path, maxListCount: 0, showHidden: true,
+    });
+    if (response.code !== 0) return;
+    const files = response.data.files || [];
+    const paths = childDeletePaths(path, files, selected);
+    if (!paths.length) {
+        showMessage(lang.confirmActionFailed, 5000, "error");
+        return;
+    }
+    const hasRef = await checkBlockRef({scope: "documents", paths});
+    if (hasRef === undefined) return;
+    const labels = files.filter(file => !selected || selected.has(file.id))
+        .map(file => escapeHtml(file.titleEmpty ? lang._kernel[16] : file.name));
+    confirmDialog({
+        title: escapeHtml(selected ? lang.deleteOpConfirm : lang.deleteAllSubDocs),
+        text: `<b>${escapeHtml(parent)}</b><div class="fn__hr"></div>
+${lang.confirmRemoveAll.replace("${count}", String(paths.length))}
+<div class="fn__hr"></div><div class="ft__smaller" style="max-height: 25vh; overflow: auto;">${labels.join("<br>")}</div>
+<div class="fn__hr"></div><div class="ft__smaller ft__on-surface">${lang.rollbackTip.replace("${x}", String(window.siyuan.config.editor.historyRetentionDays))}</div>
+${hasRef ? getBlockRefWarningHTML() : ""}`,
+        isDelete: true,
+        confirm: async () => {
+            if (window.siyuan.config.readonly) return;
+            const result = await fetchSyncPost("/api/filetree/removeDocs", {paths});
+            return result.code === 0;
+        },
+    });
+};
+/// #endif
 
 export const deleteFile = async (notebookId: string, pathString: string) => {
     const hasRef = await checkBlockRef({

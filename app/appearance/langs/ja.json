@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "すべての子ドキュメントを削除",
 	"batchNames": "名前で作成",
 	"batchRange": "日付範囲",
 	"batchMonth": "月単位",

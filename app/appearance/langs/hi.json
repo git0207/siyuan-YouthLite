@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "सभी उप-दस्तावेज़ हटाएँ",
 	"batchNames": "नाम से",
 	"batchRange": "तिथि सीमा",
 	"batchMonth": "महीना",

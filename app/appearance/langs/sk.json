@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Odstrániť všetky podriadené dokumenty",
 	"batchNames": "Podľa názvu",
 	"batchRange": "Rozsah dátumov",
 	"batchMonth": "Mesiac",

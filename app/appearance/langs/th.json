@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "ลบเอกสารย่อยทั้งหมด",
 	"batchNames": "ตามชื่อ",
 	"batchRange": "ช่วงวันที่",
 	"batchMonth": "เดือน",

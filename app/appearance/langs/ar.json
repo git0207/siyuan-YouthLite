@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "حذف كل المستندات الفرعية",
 	"batchNames": "حسب الاسم",
 	"batchRange": "نطاق التواريخ",
 	"batchMonth": "شهر",

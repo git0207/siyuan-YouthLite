@@ -993,12 +993,35 @@
   grid-template-columns: minmax(0, 1fr);
   max-height: 32vh;
   overflow-y: auto;
+  user-select: none;
+
+  &__selection {
+    position: fixed;
+    pointer-events: none;
+    z-index: 1;
+    border: 1px solid var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+
+  &__actions {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+    background: var(--b3-theme-background);
+  }
 
   > .b3-list-item {
     margin: 0;
     font: inherit;
     min-height: 2.625em;
     gap: .375em;
+
+    &[aria-pressed="true"] {
+      box-shadow: inset 3px 0 var(--b3-theme-primary);
+      color: var(--b3-theme-primary);
+    }
 
     > svg {
       flex: none;

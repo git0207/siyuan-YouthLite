@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Xóa tất cả tài liệu con",
 	"batchNames": "Theo tên",
 	"batchRange": "Khoảng ngày",
 	"batchMonth": "Tháng",

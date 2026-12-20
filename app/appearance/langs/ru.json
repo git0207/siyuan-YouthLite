@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Удалить все дочерние документы",
 	"batchNames": "По названию",
 	"batchRange": "Диапазон дат",
 	"batchMonth": "Месяц",

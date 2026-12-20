@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Tüm alt belgeleri sil",
 	"batchNames": "Ada göre",
 	"batchRange": "Tarih aralığı",
 	"batchMonth": "Ay",

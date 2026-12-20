@@ -18,6 +18,7 @@ import dayjs from "dayjs";
 import {openFileById} from "../../editor/util";
 import {docTreeDataSource} from "../../layout/dock/docTree/dataSource";
 import {affectsChildDocs, listChildDocs} from "./childDocs";
+import {bindChildSelection} from "./childSelection";
 /// #endif
 import {getDocDisplayName, isEncryptedBox} from "../../util/pathName";
 import {commonHotkey} from "../wysiwyg/commonHotkey";
@@ -87,11 +88,13 @@ export class Title {
                     row.disabled = !!file.specTooNew;
                     row.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconFileText"></use></svg><span></span>';
                     row.lastElementChild.textContent = row.title = getDocDisplayName(file.name, file.titleEmpty);
-                    row.onclick = () => openFileById({app, id: file.id, notebookId,
-                        action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
                     return row;
                 });
                 list.replaceChildren(...rows);
+                if (rows.length) {
+                    bindChildSelection(list, rows, files, notebookId, this.protyle.path, this.getText(),
+                        id => openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]}));
+                }
                 list.classList.toggle("fn__none", !rows.length);
             } catch (error) {
                 if (current()) console.error(error);

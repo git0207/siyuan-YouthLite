@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Избриши све подређене документе",
 	"batchNames": "По имену",
 	"batchRange": "Опсег датума",
 	"batchMonth": "Месец",

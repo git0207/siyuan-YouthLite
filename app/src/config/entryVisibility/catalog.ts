@@ -193,6 +193,7 @@ const docTreeDocument = () => {
         move,
         addToDatabase,
         remove,
+        node("deleteAllSubDocs", lang("deleteAllSubDocs")),
         separator("separator_2"),
         node("rename", lang("rename")),
         node("attr", lang("attr")),

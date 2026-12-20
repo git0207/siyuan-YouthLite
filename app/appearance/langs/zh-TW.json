@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "刪除所有子文件",
 	"batchNames": "依名稱",
 	"batchRange": "依日期範圍",
 	"batchMonth": "依月份",

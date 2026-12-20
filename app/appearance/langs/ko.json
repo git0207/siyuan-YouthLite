@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "모든 하위 문서 삭제",
 	"batchNames": "이름별",
 	"batchRange": "날짜 범위",
 	"batchMonth": "월별",

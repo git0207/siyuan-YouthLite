@@ -1,5 +1,30 @@
 import type {IDocTreeRange} from "../../layout/dock/docTree/types";
 
+type Child = Pick<IFile, "id" | "specTooNew">;
+
+export const childSelection = (files: Child[], previous: Set<string>, start: number, end: number, toggle: boolean) => {
+    const result = toggle ? new Set(previous) : new Set<string>();
+    for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
+        const file = files[i];
+        if (!file || file.specTooNew) continue;
+        if (result.has(file.id)) result.delete(file.id);
+        else result.add(file.id);
+    }
+    return result;
+};
+
+export const childDeletePaths = (parent: string, files: (Child & {path: string})[], selection?: ReadonlySet<string>) => {
+    if (!parent?.endsWith(".sy")) return [];
+    const paths = [];
+    for (const file of files) {
+        if (!file || file.id.includes("/")) return [];
+        if (selection && !selection.has(file.id)) continue;
+        if (file.specTooNew || file.path !== parent.slice(0, -3) + "/" + file.id + ".sy") return [];
+        paths.push(file.path);
+    }
+    return selection && paths.length !== selection.size ? [] : paths;
+};
+
 export const affectsChildDocs = (parentID: string, children: Set<string>, {cmd, data}: Pick<IWebSocketData, "cmd" | "data">) => {
     const direct = (path?: string) => path?.split("/").at(-2) === parentID;
     const moved = (move: {fromPath: string, newPath: string}) => direct(move.fromPath) || direct(move.newPath);

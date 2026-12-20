@@ -1,6 +1,26 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, listChildDocs} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs} from "./childDocs";
+
+it("selects ranges in either direction, skips disabled rows and toggles independent items", () => {
+    const rows = [{id: "a"}, {id: "b", specTooNew: true}, {id: "c"}, {id: "d"}];
+    const selected = childSelection(rows, new Set(), 3, 0, false);
+    assert.deepEqual([...selected], ["a", "c", "d"]);
+    assert.deepEqual([...childSelection(rows, selected, 2, 2, true)], ["a", "d"]);
+    assert.deepEqual([...childSelection(rows, selected, 0, 2, false)], ["a", "c"]);
+});
+
+it("only deletes direct children of the requested parent, never the parent or siblings", () => {
+    const files = [{id: "a", path: "/root/12/a.sy"}, {id: "b", path: "/root/12/b.sy"}];
+    assert.deepEqual(childDeletePaths("/root/12.sy", files), files.map(file => file.path));
+    assert.deepEqual(childDeletePaths("/root/12.sy", files, new Set(["b"])), [files[1].path]);
+    assert.deepEqual(childDeletePaths("/root/12.sy", files, new Set()), []);
+    assert.deepEqual(childDeletePaths("/root/12.sy", files, new Set(["a", "moved"])), []);
+    for (const path of ["/root/12.sy", "/root/a.sy", "/root/12/c/a.sy"]) {
+        assert.deepEqual(childDeletePaths("/root/12.sy", [{id: "a", path}]), []);
+    }
+    assert.deepEqual(childDeletePaths("/root/12.sy", [{...files[0], specTooNew: true}]), []);
+});
 
 it("only refreshes the direct parent, including both sides of a move", () => {
     const changed = (cmd: string, data: unknown) => affectsChildDocs("year", new Set(["month"]), {cmd, data});

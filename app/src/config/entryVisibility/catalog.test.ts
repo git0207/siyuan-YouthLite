@@ -1352,6 +1352,13 @@ test("document tree creation entries match menu order and remain available in th
     assert.deepEqual(ids.slice(start, start + 5), [...creationKeys, "separator_1", "copy"]);
 });
 
+test("delete all children is a single document action separate from deleting the parent", () => {
+    const keys = getEntryCatalogChildren("docTree.document").map(item => item.key);
+    assert.equal(keys[keys.indexOf("delete") + 1], "deleteAllSubDocs");
+    assert.equal(getEntryCatalogNode("docTree.document.deleteAllSubDocs")?.simple, true);
+    assert.equal(getEntryCatalogNode("docTree.multi.deleteAllSubDocs"), undefined);
+});
+
 test("document tree sort menus follow their scope inheritance options", () => {
     const documentEntries = getEntryCatalogChildren("docTree.document");
     const attrIndex = documentEntries.findIndex((item) => item.key === "attr");

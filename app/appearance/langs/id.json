@@ -1,4 +1,5 @@
 {
+	"deleteAllSubDocs": "Hapus semua subdokumen",
 	"batchNames": "Berdasarkan nama",
 	"batchRange": "Rentang tanggal",
 	"batchMonth": "Bulan",
