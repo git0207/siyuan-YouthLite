@@ -45,6 +45,13 @@ module.exports = (env, argv) => {
                 chunks: chunk => chunk.name !== "startup",
                 minSize: 20000,
                 cacheGroups: {
+                    // 避免异步加载的密码强度词典被合并回首屏 vendors。
+                    passwordStrength: {
+                        test: /[\\/]node_modules[\\/]zxcvbn[\\/]/,
+                        name: "password-strength",
+                        priority: 20,
+                        enforce: true,
+                    },
                     // MP3 编码器仅由录音 Worker 使用，单独分包可避免主界面提前加载。
                     recordMediaEncoder: {
                         test: /[\\/]node_modules[\\/]@breezystack[\\/]lamejs[\\/]/,

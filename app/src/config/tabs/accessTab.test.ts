@@ -5,6 +5,47 @@ import {runInNewContext} from "node:vm";
 import {ModuleKind, ScriptTarget, transpileModule} from "typescript";
 import {ContractFormData} from "../../util/contractFormData";
 
+test("opening the workspace defers the strength dictionary until a password dialog needs it", async () => {
+    const compiled = transpileModule(readFileSync("src/config/tabs/accessTab.ts", "utf8") +
+        "\nexport {preparePasswordDialog, getPasswordStrength, confirmWeakPassword};", {
+        compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2021},
+    }).outputText;
+    const exports = {} as {
+        preparePasswordDialog: (button: unknown) => Promise<boolean>;
+        getPasswordStrength: (value: string) => string;
+        confirmWeakPassword: (value: string, proceed: () => void) => void;
+    };
+    let loads = 0;
+    let warnings = 0;
+    let failed = true;
+    runInNewContext(compiled, {exports, window: {siyuan: {languages: {}}}, require: (id: string) => {
+        if (id === "zxcvbn") {
+            loads++;
+            if (failed) throw new Error("chunk unavailable");
+            return (value: string) => ({score: Number(value)});
+        }
+        return {showMessage: () => {}, confirmDialog: () => warnings++};
+    }});
+    assert.equal(loads, 0);
+    const button = {disabled: false, isConnected: true};
+    assert.equal(await exports.preparePasswordDialog(button), false);
+    assert.equal(button.disabled, false);
+    failed = false;
+    const ready = exports.preparePasswordDialog(button);
+    assert.equal(button.disabled, true);
+    assert.equal(await ready, true);
+    assert.equal(button.disabled, false);
+    assert.equal(loads, 2);
+    assert.deepEqual(["0", "1", "2", "3", "4"].map(exports.getPasswordStrength),
+        ["weak", "weak", "medium", "strong", "strong"]);
+    let proceeds = 0;
+    exports.confirmWeakPassword("1", () => proceeds++);
+    assert.equal(warnings, 1);
+    assert.equal(proceeds, 0);
+    exports.confirmWeakPassword("2", () => proceeds++);
+    assert.equal(proceeds, 1);
+});
+
 test("wallpaper settings require password or OIDC authentication on desktop, web and mobile", () => {
     const compiled = transpileModule(readFileSync("src/config/tabs/accessTab.ts", "utf8") +
         "\nexport {registerAccessAuthGroup};", {

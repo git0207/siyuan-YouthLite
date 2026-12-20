@@ -27,11 +27,28 @@ import {
 } from "./accessRuntime";
 import {sendAppSetting} from "./appRuntime";
 import {fileConfigApi} from "./fileRuntime";
-import zxcvbn = require("zxcvbn");
 import {canOpenExternalURL, getHostCapabilities} from "../../util/hostCapabilities";
 import {openNotebookArchiveDialog, openNotebookArchiveImportDialog} from "../notebookArchive";
 import {genLockScreenWallpaperHtml, mountLockScreenWallpaper} from "./lockScreenWallpaper";
 import {remountOpenSettingTab} from "../setting/mount";
+
+// 仅在打开主密码对话框前加载评分词典，加载失败时不允许跳过检查。
+let zxcvbn: typeof import("zxcvbn");
+const preparePasswordDialog = async (button: HTMLInputElement | HTMLButtonElement) => {
+    if (button.disabled || !button.isConnected) {
+        return false;
+    }
+    button.disabled = true;
+    try {
+        zxcvbn = (await import("zxcvbn")).default;
+        return button.isConnected;
+    } catch {
+        showMessage(window.siyuan.languages.confirmActionFailed, 6000, "error");
+        return false;
+    } finally {
+        button.disabled = false;
+    }
+};
 
 const getPasswordStrength = (password: string) => {
     const score = zxcvbn(password).score;
@@ -892,8 +909,10 @@ const mountEncryptedNotebook = (root: HTMLElement) => {
     const refresh = () => refreshEncryptedNotebookStatus(root);
     refresh();
 
-    actionsElement.querySelector("#changeMasterPasswordBtn")?.addEventListener("click", () => {
-        openChangeMasterPasswordDialog(refresh);
+    actionsElement.querySelector("#changeMasterPasswordBtn")?.addEventListener("click", async (event) => {
+        if (await preparePasswordDialog(event.currentTarget as HTMLButtonElement)) {
+            openChangeMasterPasswordDialog(refresh);
+        }
     });
 
     actionsElement.querySelector("#exportCryptoBackupBtn")?.addEventListener("click", () => {
@@ -959,7 +978,11 @@ const mountEncryptedNotebook = (root: HTMLElement) => {
             // 切到 ON：弹设密码框
             // onSuccess/onCancel 都用 refresh：开关状态以后端 enabled 真相为准，
             // 避免成功后 destroy 的 setTimeout 回调把开关错误地翻回 OFF（曾因 onCancel 直接置 false 而覆盖成功态）
-            openEnableEncryptedDialog(refresh, refresh);
+            if (await preparePasswordDialog(switchElement)) {
+                openEnableEncryptedDialog(refresh, refresh);
+            } else if (switchElement.isConnected) {
+                refresh();
+            }
         } else {
             disablePending = true;
             switchElement.disabled = true;
