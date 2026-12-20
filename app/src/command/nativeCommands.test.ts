@@ -7,7 +7,7 @@ import type {ICommandContextSnapshot} from "./types";
 it("hides publish write commands and rejects their shortcut execution", async () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "window");
     const blocked = ["addToDatabase", "closeUnmodified", "editReadonly", "switchReadonly", "replace",
-        "move", "newFile", "dailyNote", "syncNow", "dataHistory"];
+        "move", "newFile", "dailyNote", "dataHistory"];
     const siyuan = {
         isPublish: true,
         config: {keymap: {
@@ -41,6 +41,39 @@ it("hides publish write commands and rejects their shortcut execution", async ()
         };
         assert.ok(registry.list(context).some(command => command.id === getNativeCommandId("replace")));
         assert.equal((await registry.execute(getNativeCommandId("replace"), context)).status, "executed");
+    } finally {
+        if (original) {
+            Object.defineProperty(globalThis, "window", original);
+        } else {
+            Reflect.deleteProperty(globalThis, "window");
+        }
+    }
+});
+
+it("does not register the removed sync and inbox commands", async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", {configurable: true, value: {siyuan: {
+        isPublish: false,
+        config: {keymap: {
+            general: {syncNow: {}, inbox: {}, search: {}},
+            editor: {general: {}},
+        }},
+    }}});
+    try {
+        const app = {};
+        ensureNativeCommands(app, () => {});
+        const registry = getCommandRegistry(app);
+        const context: ICommandContextSnapshot = {
+            app, source: "commandPanel", environment: "desktop", focus: "global", selectedBlocks: [],
+        };
+        const visible = registry.list(context).map(command => command.id);
+        for (const command of ["syncNow", "inbox"]) {
+            const id = getNativeCommandId(command);
+            assert.ok(id);
+            assert.ok(!visible.includes(id), command);
+            assert.equal((await registry.execute(id, context)).status, "notFound");
+        }
+        assert.ok(visible.includes(getNativeCommandId("search")));
     } finally {
         if (original) {
             Object.defineProperty(globalThis, "window", original);

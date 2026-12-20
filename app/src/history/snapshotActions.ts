@@ -17,7 +17,7 @@ const snapshotActions: Record<string, string[]> = {
 };
 
 export const renderSnapshotActions = (type: string, languages: Record<string, string>, mobile: boolean, readonly: boolean) => {
-    const entries = [...(snapshotActions[type] || [])];
+    const entries = (snapshotActions[type] || []).filter(id => mobile || id !== "uploadSnapshot");
     if (["getRepoTagSnapshots", "getRepoSnapshots"].includes(type) && !readonly) {
         entries.unshift("editSnapshotMemo");
     }

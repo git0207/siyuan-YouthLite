@@ -46,8 +46,6 @@ import {ensureUILayout} from "../util/ensureUILayout";
 import {applyEntryVisibility} from "../config/entryVisibility/runtime";
 import {removeBlockPanelEditors} from "../block/panelRemoval";
 import {updateServerAddresses} from "../config/tabs/accessRuntime";
-import {applyCloudUserState} from "../config/tabs/accountUi";
-import {restorePendingBuiltinAIRequests} from "../ai/builtinPending";
 import {emitToPlugins} from "../plugin/EventBusCore";
 import {initializeEnglishCommandTranslations} from "../command/english";
 import {loadLanguages} from "../boot/loadLanguages";
@@ -128,9 +126,6 @@ class App {
                             case "setConf":
                                 window.siyuan.config = data.data;
                                 syncGlobalPluginConfig(this, data.data.bazaar.petalDisabled);
-                                break;
-                            case "setCloudUser":
-                                applyCloudUserState(data.data.user, data.data.userName);
                                 break;
                             case "setServerAddrs":
                                 updateServerAddresses(data.data);
@@ -259,7 +254,7 @@ class App {
             await notebookPromise;
             await loadPlugins(this);
             getLocalStorage(() => {
-                void loadLanguages(window.siyuan.config.appearance.lang, Constants.SIYUAN_VERSION, (languages) => {
+                void loadLanguages(window.siyuan.config.appearance.lang, Constants.SIYUAN_VERSION, async (languages) => {
                     window.siyuan.languages = languages;
                     void initializeEnglishCommandTranslations(
                         window.siyuan.config.appearance.lang,
@@ -267,16 +262,12 @@ class App {
                         Constants.SIYUAN_VERSION,
                     );
                     window.siyuan.menus = new Menus(this);
-                    fetchPost("/api/setting/getCloudUser", {cached: true}, async userResponse => {
-                        window.siyuan.user = userResponse.data && "userId" in userResponse.data ? userResponse.data : null;
-                        restorePendingBuiltinAIRequests();
-                        await initWindowWithLoading(() => init(this), setTabPosition);
-                        setTitle("", true);
-                        initMessage();
-                        window.siyuan.isReady = true;
-                        mainWs.flushMainMessages();
-                        fetchPost("/api/setting/getCloudUser", {});
-                    });
+                    window.siyuan.user = null;
+                    await initWindowWithLoading(() => init(this), setTabPosition);
+                    setTitle("", true);
+                    initMessage();
+                    window.siyuan.isReady = true;
+                    mainWs.flushMainMessages();
                 });
             });
         });

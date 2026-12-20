@@ -176,6 +176,7 @@ test("onboarding keeps the import and guide actions and the desktop welcome card
     await mobile.openInitial();
     const dialog = mobile.dialogs[0];
     assert.match(dialog.options.content, /data-type="import"/);
+    assert.match(dialog.options.content, /data-type="sync"/);
     dialog.element.click("import");
     assert.deepEqual(mobile.entries, ["doc", "box"]);
     assert.equal(mobile.config.onboarding.dismissed, false);
@@ -190,6 +191,7 @@ test("onboarding keeps the import and guide actions and the desktop welcome card
     const desktop = setup({mobile: false});
     desktop.api.openDesktopOnboarding(desktop.app);
     assert.equal(desktop.card().className, "onboarding");
+    assert.doesNotMatch(desktop.card().innerHTML, /data-type="sync"/);
     assert.equal(desktop.dialogs.length, 0);
     desktop.card().click("guide");
     assert.deepEqual(desktop.entries, ["doc", "guide", "/api/system/dismissOnboarding"]);

@@ -699,7 +699,6 @@ const statusBarCatalogSection: IEntryCatalogSection = {
 };
 
 const topBarBuiltinChildren = [
-    node("barSync", lang("syncNow")),
     node("barDailyNote", lang("dailyNote"), true, undefined, undefined, {
         defaultVisible: () => typeof window === "undefined" || !window.siyuan.mobile,
         simpleDefaultVisible: true,
@@ -713,8 +712,6 @@ const topBarBuiltinChildren = [
     node("barBack", lang("goBack")),
     node("barForward", lang("goForward")),
     fixed("drag", lang("entryTopBarDrag")),
-    node("toolbarVIP", lang("accountDisplayVIP")),
-    node("toolbarTitle", lang("accountDisplayTitle")),
     node("barPlugins", lang("plugin")),
     node("barCommand", lang("commandPanel")),
     node("barSearch", lang("globalSearch")),
@@ -737,7 +734,6 @@ const dockBuiltinChildren = [
     node("tag", lang("tag")),
     node("backlink", lang("backlinks")),
     node("agentChat", lang("ai")),
-    node("inbox", lang("inbox"), false),
     node("graph", lang("graphView"), false),
     node("globalGraph", lang("globalGraph"), false),
 ];
@@ -749,7 +745,6 @@ const dockBuiltinPositions = new Map<string, TPluginDockPosition>([
     ["tag", "LeftBottom"],
     ["backlink", "RightBottom"],
     ["agentChat", "RightTop"],
-    ["inbox", "LeftTop"],
     ["graph", "RightTop"],
     ["globalGraph", "RightTop"],
 ]);
@@ -945,8 +940,10 @@ export const entryCatalog: IEntryCatalogSection[] = [
             node("endRecord", lang("endRecord"), false),
             node("netImg2LocalAsset", lang("netImg2LocalAsset")),
             node("netAssets2LocalAssets", lang("netAssets2LocalAssets"), false),
+/// #if MOBILE
             node("uploadAssets2CDN", lang("uploadAssets2CDN"), false),
             node("share2Liandi", lang("share2Liandi"), false),
+/// #endif
             node("loadAllContent", lang("loadAllContent")),
             node("keepLazyLoad", lang("keepLazyLoad")),
             separator("separator_1"),

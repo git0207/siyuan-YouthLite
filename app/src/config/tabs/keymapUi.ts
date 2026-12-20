@@ -24,6 +24,9 @@ import type {App} from "../../index";
 import {CALLOUT_PRESETS} from "../../protyle/wysiwyg/calloutType";
 
 const getKeymapLabel = (key: string) => {
+    /// #if !MOBILE
+    if (key === "syncNow" || key === "inbox") return "";
+    /// #endif
     if (key === "riffCard") {
         return window.siyuan.languages.spaceRepetition;
     }

@@ -1098,7 +1098,7 @@ const bindEvent = (app: App, element: Element, dialog?: Dialog) => {
                     placeholder: window.siyuan.languages.tagSnapshotTip,
                     confirmText: window.siyuan.languages.tagSnapshot,
                     awaitConfirm: isMobile(),
-                    actions: [{
+                    actions: isMobile() ? [{
                         text: window.siyuan.languages.tagSnapshotUpload,
                         position: "afterConfirm",
                         onClick: (value, genTagDialog) => {
@@ -1119,7 +1119,7 @@ const bindEvent = (app: App, element: Element, dialog?: Dialog) => {
                             });
                             genTagDialog.destroy();
                         },
-                    }],
+                    }] : [],
                     onConfirm: (value, genTagDialog) => {
                         if (isMobile()) return submitTag(value, false);
                         fetchPost("/api/repo/tagSnapshot", {

@@ -167,9 +167,9 @@ const onboardingActions = (mobile = false) => {
     return `${getHostCapabilities().documentImportExport ? `<button type="button" class="${buttonClass}" data-type="import">
     <svg><use xlink:href="#iconUpload"></use></svg>${window.siyuan.languages.importExistingData}
 </button>` : ""}
-<button type="button" class="${buttonClass}" data-type="sync">
+${mobile ? `<button type="button" class="${buttonClass}" data-type="sync">
     <svg><use xlink:href="#iconCloud"></use></svg>${window.siyuan.languages.loginAndSync}
-</button>
+</button>` : ""}
 <button type="button" class="${buttonClass}" data-type="guide">
     <svg><use xlink:href="#iconHelp"></use></svg>${window.siyuan.languages.userGuide}
 </button>`;

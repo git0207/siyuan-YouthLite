@@ -4,7 +4,9 @@ import {fetchSyncPost} from "../../util/fetch";
 import {escapeHtml} from "../../util/escape";
 import {processSync} from "../../dialog/processSystem";
 import {progressLoading} from "../../dialog/progress";
+/// #if MOBILE
 import {updateAccountPanelVisibility} from "./accountUi";
+/// #endif
 import {hideMessage, showMessage} from "../../dialog/message";
 import {refreshSyncCloudDirBlock} from "../../sync/syncGuide";
 import {
@@ -119,7 +121,9 @@ export const clearSyncTabElement = (root?: HTMLElement) => {
 export const mountSyncTabExtras = (root: HTMLElement) => {
     syncTabElement = root;
     refreshSyncTabPanels(root);
+    /// #if MOBILE
     updateAccountPanelVisibility(root);
+    /// #endif
 };
 
 export const refreshLANSyncStatus = (root: Element) => {

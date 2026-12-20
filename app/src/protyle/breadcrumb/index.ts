@@ -1075,6 +1075,7 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
                                 net2LocalAssets(protyle, "Assets");
                             }
                         }).element);
+/// #if MOBILE
                         window.siyuan.menus.menu.append(new MenuItem({
                             id: "uploadAssets2CDN",
                             label: window.siyuan.languages.uploadAssets2CDN,
@@ -1110,6 +1111,7 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
                                 }
                             }).element);
                         }
+/// #endif
                     }
                     if (!protyle.scroll?.element.classList.contains("fn__none")) {
                         if (hasUnloadedDocumentBlocks(protyle.wysiwyg.element, true)) {

@@ -48,13 +48,9 @@ const start = (failure?: string, render: (target: EventTarget) => Promise<void> 
                               onError: (error: unknown) => unknown) =>
             failure === "language" ? onError(new Error("language")) : callback({loading: "Loading"}),
         initializeEnglishCommandTranslations() {}, Menus: class {}, ensureOnboarding: async () => {},
-        restorePendingBuiltinAIRequests: () => {
-            calls.push("receipt recovery");
-            return new Promise<void>(() => {});
-        },
         initWindowWithLoading: async (callback: () => Promise<void>) => { await callback(); calls.push("rendered"); },
         onGetConfig: async () => { fail("interface"); await render(window); }, setTabPosition() {},
-        ipcRenderer: {send: () => calls.push("shown")}, onSetaccount() {}, setTitle() {}, initMessage() {},
+        ipcRenderer: {send: () => calls.push("shown")}, setTitle() {}, initMessage() {},
         isInMobileApp: () => false, isIOSDevice: () => false, isChromeBrowser: () => true, showMessage() {},
         mainWs: {flushMainMessages: () => calls.push("flushed")}, bootSync() {}, exitAfterSettingsReset() {},
     };
@@ -86,22 +82,21 @@ test("desktop startup records each phase and completes only after the interface 
         finish();
         await settle();
         assert.equal(fixture.ready(), true);
-        assert.deepEqual(fixture.calls, ["receipt recovery", "rendered", "shown", "flushed", "ready"]);
+        assert.deepEqual(fixture.calls, ["rendered", "shown", "flushed", "ready"]);
         assert.deepEqual(fixture.errors, []);
     } finally { fixture.dispose(); }
 });
 
 test("desktop startup reports failed dependencies without claiming successful initialization", async () => {
     for (const failure of ["/api/system/getConf", "engine", "plugins", "storage", "language",
-        "/api/setting/getCloudUser", "interface"]) {
+        "interface"]) {
         const fixture = start(failure);
         try {
             await settle();
             assert.equal(fixture.ready(), false, failure);
             assert.equal(fixture.errors.length, 1, failure);
             assert.equal((fixture.errors[0] as Error).message, failure);
-            assert.equal(fixture.stages.at(-1), failure === "/api/system/getConf" ? "configuration" :
-                failure === "/api/setting/getCloudUser" ? "interface" : failure);
+            assert.equal(fixture.stages.at(-1), failure === "/api/system/getConf" ? "configuration" : failure);
         } finally { fixture.dispose(); }
     }
 });

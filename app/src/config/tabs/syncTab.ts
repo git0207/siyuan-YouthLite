@@ -1,7 +1,9 @@
 import {openInputDialog} from "../../dialog/inputDialog";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import type {SettingTabBuilder} from "../setting/builder";
+/// #if MOBILE
 import {registerAccountGroup} from "./accountUi";
+/// #endif
 import {Constants} from "../../constants";
 import {fetchPost, fetchSyncPost} from "../../util/fetch";
 import {showMessage} from "../../dialog/message";
@@ -265,6 +267,7 @@ const registerRepoGroup = (tab: SettingTabBuilder) => {
             min: 1,
         });
     });
+/// #if MOBILE
     group.slot({
         key: "cloudRepoPurge",
         keywords: [
@@ -294,6 +297,7 @@ const registerRepoGroup = (tab: SettingTabBuilder) => {
             });
         },
     });
+/// #endif
 };
 
 const mountRepoKey = (root: HTMLElement) => {
@@ -360,7 +364,9 @@ const mountRepoKey = (root: HTMLElement) => {
 };
 
 export const registerSyncTab = (tab: SettingTabBuilder) => {
+/// #if MOBILE
     registerAccountGroup(tab);
     registerSyncGroup(tab);
+/// #endif
     registerRepoGroup(tab);
 };

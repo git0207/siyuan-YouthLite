@@ -442,8 +442,8 @@ const ensureAgentChatDock = (layout: Pick<Config.IUiLayout, "left" | "right" | "
 const initInternalDock = (dockItem: Config.IUILayoutDockTab[]) => {
     for (let index = dockItem.length - 1; index >= 0; index--) {
         const existSubItem = dockItem[index];
-        if ((window.siyuan.isPublish && (existSubItem.type === "inbox" || existSubItem.type === "agentChat")) ||
-            (isDisabledFeature("ai") && existSubItem.type === "agentChat")) {
+        if (existSubItem.type === "inbox" ||
+            ((window.siyuan.isPublish || isDisabledFeature("ai")) && existSubItem.type === "agentChat")) {
             dockItem.splice(index, 1);
             continue;
         }

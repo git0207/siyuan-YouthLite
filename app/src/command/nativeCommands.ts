@@ -72,7 +72,7 @@ export const ensureNativeCommands = (app: object, execute: TNativeCommandExecuto
     }
     const registry = getCommandRegistry(app);
     const items = orderNativeCommands(
-        Object.keys(window.siyuan.config.keymap.general),
+        Object.keys(window.siyuan.config.keymap.general).filter(key => key !== "syncNow" && key !== "inbox"),
         Object.keys(window.siyuan.config.keymap.editor.general),
     );
     const owner = {};

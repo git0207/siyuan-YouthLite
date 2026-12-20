@@ -297,14 +297,11 @@ test("entry catalog paths are unique and indexed", () => {
 test("top bar catalog includes a fixed drag boundary in built-in DOM order", () => {
     assert.equal(TOP_BAR_ROOT_PATH, "topBar");
     assert.deepEqual(getEntryCatalogChildren(TOP_BAR_ROOT_PATH).map((item) => item.key), [
-        "barSync",
         "barDailyNote",
         "barRiffCard",
         "barBack",
         "barForward",
         "drag",
-        "toolbarVIP",
-        "toolbarTitle",
         "barPlugins",
         "barCommand",
         "barSearch",
@@ -384,9 +381,8 @@ test("top bar catalog inserts plugin entries on their declared side of the fixed
         }]);
         const children = getEntryCatalogChildren(TOP_BAR_ROOT_PATH);
         const keys = children.map((item) => item.key);
-        assert.deepEqual(keys.slice(0, 7), ["barSync", "barDailyNote", "barRiffCard", "barBack", "barForward", leftKey, "drag"]);
-        assert.deepEqual(keys.slice(keys.indexOf("toolbarTitle"), keys.indexOf("barCommand")), [
-            "toolbarTitle",
+        assert.deepEqual(keys.slice(0, 6), ["barDailyNote", "barRiffCard", "barBack", "barForward", leftKey, "drag"]);
+        assert.deepEqual(keys.slice(keys.indexOf("drag") + 1, keys.indexOf("barCommand")), [
             rightKey,
             legacyKey,
             "barPlugins",
@@ -579,7 +575,6 @@ test("dock catalog exposes the built-in default positions", () => {
         tag: "LeftBottom",
         backlink: "RightBottom",
         agentChat: "RightTop",
-        inbox: "LeftTop",
         graph: "RightTop",
         globalGraph: "RightTop",
     };

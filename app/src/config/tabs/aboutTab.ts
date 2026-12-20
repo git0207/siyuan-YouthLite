@@ -2,8 +2,6 @@ import {AdaptiveDialog} from "../../dialog/adaptiveDialog";
 import type {SettingTabBuilder} from "../setting/builder";
 import {Constants} from "../../constants";
 import {fetchPost} from "../../util/fetch";
-import {getCloudURL} from "../util/about";
-import {openLink} from "../../editor/openLink";
 import {sendAppSetting} from "./appRuntime";
 import {getHostCapabilities} from "../../util/hostCapabilities";
 import {openChangelog} from "../../boot/openChangelog";
@@ -189,7 +187,6 @@ const registerAboutInfoGroup = (tab: SettingTabBuilder) => {
             window.siyuan.languages.slogan,
             window.siyuan.languages.about1,
             window.siyuan.languages.feedback,
-            window.siyuan.languages.sponsor,
             motto,
         ],
         html: () => `<div class="fn__flex b3-label config-item">
@@ -206,30 +203,6 @@ const registerAboutInfoGroup = (tab: SettingTabBuilder) => {
         <div class='fn__hr'></div>
         ${window.siyuan.languages.about1}${window.siyuan.config.system.container === "harmony" ? ` • ${window.siyuan.languages.feedback} 845765@qq.com` : ""}
     </div>
-    <div class="fn__space"></div>
-    <div class="fn__flex-center fn__size200">
-        <button id="sponsorBtn" class="b3-button b3-button--pink fn__block">
-            ${Constants.SIYUAN_IMAGE_SPONSOR}
-            ${window.siyuan.languages.sponsor}
-        </button>
-    </div>
-</div>`,
-        afterMount: (root) => {
-            root.querySelector("#sponsorBtn")?.addEventListener("click", () => {
-                openLink(window.siyuan.ws.app, getCloudURL("sponsor"));
-            });
-        },
-    });
-    group.slot({
-        key: "accountSupport",
-        keywords: [
-            window.siyuan.languages.accountSupport1,
-            window.siyuan.languages.accountSupport2,
-        ],
-        html: () => `<div class="b3-label config-item">
-    <div class="b3-label__text">${window.siyuan.languages.accountSupport1}</div>
-    <div class="fn__hr"></div>
-    <div class="b3-label__text">${window.siyuan.languages.accountSupport2}</div>
 </div>`,
     });
 };

@@ -17,8 +17,6 @@ import {Model} from "./layout/Model";
 import {loadDesktopHostConnection, onGetConfig} from "./boot/onGetConfig";
 import {exitAfterSettingsReset} from "./config/setting/reset";
 import {initBlockPopover} from "./block/popover";
-import {applyCloudUserState, onSetaccount} from "./config/tabs/accountUi";
-import {restorePendingBuiltinAIRequests} from "./ai/builtinPending";
 import {addScript} from "./protyle/util/addScript";
 import {ensureLute} from "./protyle/util/lute";
 import {genUUID} from "./util/genID";
@@ -167,9 +165,6 @@ export class App {
                         case "setConf":
                             window.siyuan.config = data.data;
                             syncGlobalPluginConfig(this, data.data.bazaar.petalDisabled);
-                            break;
-                        case "setCloudUser":
-                            applyCloudUserState(data.data.user, data.data.userName);
                             break;
                         case "setServerAddrs":
                             updateServerAddresses(data.data);
@@ -363,7 +358,7 @@ export class App {
             setStartupStage("storage");
             getLocalStorage(guardStartup<void>(() => {
                 setStartupStage("language");
-                void loadLanguages(window.siyuan.config.appearance.lang, Constants.SIYUAN_VERSION, guardStartup((languages) => {
+                void loadLanguages(window.siyuan.config.appearance.lang, Constants.SIYUAN_VERSION, guardStartup(async (languages) => {
                     setStartupStage("interface");
                     window.siyuan.languages = languages;
                     void initializeEnglishCommandTranslations(
@@ -372,33 +367,28 @@ export class App {
                         Constants.SIYUAN_VERSION,
                     );
                     window.siyuan.menus = new Menus(this);
-                    fetchPost("/api/setting/getCloudUser", {cached: true}, guardStartup<IWebSocketData>(async userResponse => {
-                        window.siyuan.user = userResponse.data && "userId" in userResponse.data ? userResponse.data : null;
-                        restorePendingBuiltinAIRequests();
-                        await ensureOnboarding();
-                        await setNoteBook();
-                        await initWindowWithLoading(() => onGetConfig(response.data.start, this), setTabPosition);
-                        /// #if !BROWSER
-                        // 加载遮罩移除后再显示主窗口，避免原生窗口按钮出现在启动界面上。
-                        ipcRenderer.send(Constants.SIYUAN_READY_TO_SHOW);
-                        /// #endif
-                        onSetaccount();
-                        setTitle("", true);
-                        initMessage();
-                        /// #if BROWSER && !MOBILE
-                        if (!isInMobileApp() && !isIOSDevice() && !window.siyuan.config.readonly &&
-                            !window.siyuan.isPublish && !isChromeBrowser()
-                            && window.siyuan.config.appearance.notifications?.browserCompatibility !== false) {
-                            showMessage(window.siyuan.languages.useChrome, 0, "error");
-                        }
-                        /// #endif
-                        window.siyuan.isReady = true;
-                        mainWs.flushMainMessages();
-                        bootSync();
-                        exitAfterSettingsReset();
-                        completeStartup();
-                        fetchPost("/api/setting/getCloudUser", {});
-                    }), undefined, startupRequestFailed);
+                    window.siyuan.user = null;
+                    await ensureOnboarding();
+                    await setNoteBook();
+                    await initWindowWithLoading(() => onGetConfig(response.data.start, this), setTabPosition);
+                    /// #if !BROWSER
+                    // 加载遮罩移除后再显示主窗口，避免原生窗口按钮出现在启动界面上。
+                    ipcRenderer.send(Constants.SIYUAN_READY_TO_SHOW);
+                    /// #endif
+                    setTitle("", true);
+                    initMessage();
+                    /// #if BROWSER && !MOBILE
+                    if (!isInMobileApp() && !isIOSDevice() && !window.siyuan.config.readonly &&
+                        !window.siyuan.isPublish && !isChromeBrowser()
+                        && window.siyuan.config.appearance.notifications?.browserCompatibility !== false) {
+                        showMessage(window.siyuan.languages.useChrome, 0, "error");
+                    }
+                    /// #endif
+                    window.siyuan.isReady = true;
+                    mainWs.flushMainMessages();
+                    bootSync();
+                    exitAfterSettingsReset();
+                    completeStartup();
                 }), reportStartupError);
             }), reportStartupError);
         }), undefined, startupRequestFailed);

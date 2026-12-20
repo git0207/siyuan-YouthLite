@@ -31,7 +31,6 @@ import {globalClickHideMenu} from "../../menus/menuClick";
 import {isAbove} from "../../util/zIndex";
 import {windowMouseMove} from "../../boot/globalEvent/mousemove";
 import {hideTooltip, initTooltips} from "../../dialog/tooltip";
-import {applyCloudUserState} from "../tabs/accountUi";
 import {updateServerAddresses} from "../tabs/accessRuntime";
 import {installPluginStorageFetchAppId} from "../../util/fetchAppId";
 import {createSettingsPluginApp} from "../../plugin/settingsApp";
@@ -163,7 +162,6 @@ const initialize = async () => {
             case "progress": progressLoading(data); break;
             case "downloadProgress": downloadProgress(data.data); break;
             case "syncing": processSync(data); break;
-            case "setCloudUser": applyCloudUserState(data.data.user, data.data.userName); break;
             case "setServerAddrs": updateServerAddresses(data.data); break;
         }
     }});
@@ -180,8 +178,7 @@ const initialize = async () => {
     window.siyuan.isPublish = response.data.isPublish;
     await loadDesktopHostConnection();
     if (!isActive()) return;
-    const [user, emoji] = await Promise.all([
-        fetchSyncPost("/api/setting/getCloudUser", {cached: true}),
+    const [emoji] = await Promise.all([
         fetchSyncPost("/api/system/getEmojiConf", {}),
         runtime.refreshNotebooks(),
         new Promise<void>(resolve => getLocalStorage(resolve)),
@@ -195,7 +192,7 @@ const initialize = async () => {
     if (!window.siyuan.languages || !window.DOMPurify) {
         throw new Error("Could not load settings window dependencies");
     }
-    window.siyuan.user = user.data && "userId" in user.data ? user.data : null;
+    window.siyuan.user = null;
     if (Array.isArray(emoji.data)) {
         window.siyuan.emojis = emoji.data;
     }
