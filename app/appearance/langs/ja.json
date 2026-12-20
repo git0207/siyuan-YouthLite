@@ -1,4 +1,9 @@
 {
+	"batchNames": "名前で作成",
+	"batchRange": "日付範囲",
+	"batchMonth": "月単位",
+	"batchYear": "年単位（月ごとに分類）",
+	"batchInvalidRange": "366 日以内の有効な日付範囲を選択してください",
 	"batchCreateSubDoc": "サブドキュメントを一括作成",
 	"batchCreateSubDocTip": "1行に1つずつ名前を入力または貼り付けてください。現在のページの下にサブドキュメントを作成します。既存の同名サブドキュメントはスキップされます",
 	"batchCreateSubDocPlaceholder": "1行に1つの名前",

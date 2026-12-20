@@ -1,4 +1,9 @@
 {
+	"batchNames": "依名稱",
+	"batchRange": "依日期範圍",
+	"batchMonth": "依月份",
+	"batchYear": "依年份（按月份分組）",
+	"batchInvalidRange": "請選擇有效日期，範圍最多 366 天",
 	"batchCreateSubDoc": "批次建立子文件",
 	"batchCreateSubDocTip": "每行輸入或貼上一個名稱，子文件會建立在目前頁面下。已存在的同名子文件會略過",
 	"batchCreateSubDocPlaceholder": "每行一個名稱",

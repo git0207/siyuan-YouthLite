@@ -1,4 +1,9 @@
 {
+	"batchNames": "Berdasarkan nama",
+	"batchRange": "Rentang tanggal",
+	"batchMonth": "Bulan",
+	"batchYear": "Tahun (per bulan)",
+	"batchInvalidRange": "Pilih rentang tanggal yang valid hingga 366 hari",
 	"batchCreateSubDoc": "Buat beberapa sub-dokumen sekaligus",
 	"batchCreateSubDocTip": "Masukkan atau tempelkan satu nama per baris. Sub-dokumen dibuat di bawah halaman saat ini; nama yang sudah ada akan dilewati",
 	"batchCreateSubDocPlaceholder": "Satu nama per baris",

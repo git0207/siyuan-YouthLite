@@ -1,4 +1,9 @@
 {
+	"batchNames": "Par nom",
+	"batchRange": "Plage de dates",
+	"batchMonth": "Mois",
+	"batchYear": "Année (par mois)",
+	"batchInvalidRange": "Sélectionnez des dates valides sur 366 jours maximum",
 	"batchCreateSubDoc": "Créer plusieurs sous-documents",
 	"batchCreateSubDocTip": "Saisissez ou collez un nom par ligne. Les sous-documents sont créés sous la page actuelle ; les noms existants sont ignorés",
 	"batchCreateSubDocPlaceholder": "Un nom par ligne",

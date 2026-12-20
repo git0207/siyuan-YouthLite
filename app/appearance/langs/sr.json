@@ -1,4 +1,9 @@
 {
+	"batchNames": "По имену",
+	"batchRange": "Опсег датума",
+	"batchMonth": "Месец",
+	"batchYear": "Година (по месецима)",
+	"batchInvalidRange": "Изаберите важећи период до 366 дана",
 	"batchCreateSubDoc": "Масовно направи поддокументе",
 	"batchCreateSubDocTip": "Унесите или налепите једно име по реду. Поддокументи се праве испод тренутне странице; постојећа имена се прескачу",
 	"batchCreateSubDocPlaceholder": "Једно име по реду",

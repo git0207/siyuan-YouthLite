@@ -1,4 +1,9 @@
 {
+	"batchNames": "Według nazwy",
+	"batchRange": "Zakres dat",
+	"batchMonth": "Miesiąc",
+	"batchYear": "Rok (według miesięcy)",
+	"batchInvalidRange": "Wybierz poprawny zakres do 366 dni",
 	"batchCreateSubDoc": "Utwórz poddokumenty zbiorczo",
 	"batchCreateSubDocTip": "Wprowadź lub wklej jedną nazwę w wierszu. Poddokumenty są tworzone pod bieżącą stroną; istniejące nazwy są pomijane",
 	"batchCreateSubDocPlaceholder": "Jedna nazwa w wierszu",

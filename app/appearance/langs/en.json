@@ -1,4 +1,9 @@
 {
+	"batchNames": "By name",
+	"batchRange": "Date range",
+	"batchMonth": "Month",
+	"batchYear": "Year (grouped by month)",
+	"batchInvalidRange": "Select valid dates spanning at most 366 days",
 	"batchCreateSubDoc": "Batch create sub docs",
 	"batchCreateSubDocTip": "Enter or paste one name per line. Sub docs are created under the current page; existing names are skipped",
 	"batchCreateSubDocPlaceholder": "One name per line",

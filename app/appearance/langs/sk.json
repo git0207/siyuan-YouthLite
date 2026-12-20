@@ -1,4 +1,9 @@
 {
+	"batchNames": "Podľa názvu",
+	"batchRange": "Rozsah dátumov",
+	"batchMonth": "Mesiac",
+	"batchYear": "Rok (podľa mesiacov)",
+	"batchInvalidRange": "Vyberte platný rozsah najviac 366 dní",
 	"batchCreateSubDoc": "Hromadne vytvoriť poddokumenty",
 	"batchCreateSubDocTip": "Zadajte alebo vložte jeden názov na riadok. Poddokumenty sa vytvoria pod aktuálnou stránkou; existujúce názvy sa preskočia",
 	"batchCreateSubDocPlaceholder": "Jeden názov na riadok",

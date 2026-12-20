@@ -1,4 +1,9 @@
 {
+	"batchNames": "לפי שם",
+	"batchRange": "טווח תאריכים",
+	"batchMonth": "חודש",
+	"batchYear": "שנה (לפי חודשים)",
+	"batchInvalidRange": "יש לבחור טווח תאריכים תקין של עד 366 ימים",
 	"batchCreateSubDoc": "יצירת תתי מסמכים בקבוצה",
 	"batchCreateSubDocTip": "הזן או הדבק שם אחד בכל שורה. תתי המסמכים נוצרים תחת הדף הנוכחי; שמות קיימים ידולגו",
 	"batchCreateSubDocPlaceholder": "שם אחד בכל שורה",

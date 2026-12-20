@@ -1,4 +1,9 @@
 {
+	"batchNames": "Por nome",
+	"batchRange": "Intervalo de datas",
+	"batchMonth": "Mês",
+	"batchYear": "Ano (por mês)",
+	"batchInvalidRange": "Selecione datas válidas em um intervalo de até 366 dias",
 	"batchCreateSubDoc": "Criar subdocumentos em lote",
 	"batchCreateSubDocTip": "Digite ou cole um nome por linha. Os subdocumentos são criados abaixo da página atual; nomes existentes são ignorados",
 	"batchCreateSubDocPlaceholder": "Um nome por linha",

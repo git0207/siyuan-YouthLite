@@ -1,4 +1,9 @@
 {
+	"batchNames": "Nach Namen",
+	"batchRange": "Datumsbereich",
+	"batchMonth": "Monat",
+	"batchYear": "Jahr (nach Monaten gruppiert)",
+	"batchInvalidRange": "Gültige Daten für maximal 366 Tage auswählen",
 	"batchCreateSubDoc": "Mehrere Unterdokumente erstellen",
 	"batchCreateSubDocTip": "Geben Sie einen Namen pro Zeile ein oder fügen Sie ihn ein. Unterdokumente werden unter der aktuellen Seite erstellt; vorhandene Namen werden übersprungen",
 	"batchCreateSubDocPlaceholder": "Ein Name pro Zeile",

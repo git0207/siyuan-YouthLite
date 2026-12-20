@@ -1,4 +1,9 @@
 {
+	"batchNames": "Ada göre",
+	"batchRange": "Tarih aralığı",
+	"batchMonth": "Ay",
+	"batchYear": "Yıl (aylara göre)",
+	"batchInvalidRange": "En fazla 366 günlük geçerli bir tarih aralığı seçin",
 	"batchCreateSubDoc": "Toplu alt belge oluştur",
 	"batchCreateSubDocTip": "Her satıra bir ad girin veya yapıştırın. Alt belgeler geçerli sayfanın altında oluşturulur; mevcut adlar atlanır",
 	"batchCreateSubDocPlaceholder": "Her satıra bir ad",

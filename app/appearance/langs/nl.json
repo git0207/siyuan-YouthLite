@@ -1,4 +1,9 @@
 {
+	"batchNames": "Op naam",
+	"batchRange": "Datumbereik",
+	"batchMonth": "Maand",
+	"batchYear": "Jaar (per maand)",
+	"batchInvalidRange": "Kies geldige datums voor maximaal 366 dagen",
 	"batchCreateSubDoc": "Meerdere subdocumenten maken",
 	"batchCreateSubDocTip": "Voer één naam per regel in of plak deze. Subdocumenten worden onder de huidige pagina gemaakt; bestaande namen worden overgeslagen",
 	"batchCreateSubDocPlaceholder": "Eén naam per regel",

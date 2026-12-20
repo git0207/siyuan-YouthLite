@@ -1,4 +1,9 @@
 {
+	"batchNames": "Theo tên",
+	"batchRange": "Khoảng ngày",
+	"batchMonth": "Tháng",
+	"batchYear": "Năm (theo tháng)",
+	"batchInvalidRange": "Chọn khoảng ngày hợp lệ tối đa 366 ngày",
 	"batchCreateSubDoc": "Tạo hàng loạt tài liệu con",
 	"batchCreateSubDocTip": "Nhập hoặc dán mỗi dòng một tên. Tài liệu con được tạo dưới trang hiện tại; tên đã tồn tại sẽ được bỏ qua",
 	"batchCreateSubDocPlaceholder": "Mỗi dòng một tên",
