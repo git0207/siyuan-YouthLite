@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "批次建立子文件",
+	"batchCreateSubDocTip": "每行輸入或貼上一個名稱，子文件會建立在目前頁面下。已存在的同名子文件會略過",
+	"batchCreateSubDocPlaceholder": "每行一個名稱",
+	"batchCreateSubDocCount": "將建立 ${x} 個子文件，略過 ${y} 個同名項目",
+	"batchCreateSubDocProgress": "正在建立 ${x}/${y}",
+	"batchCreateSubDocLimit": "一次最多建立 ${x} 個子文件，目前已識別 ${y} 個待建立名稱，請分批建立",
+	"batchCreateSubDocResult": "已建立 ${x} 個子文件，略過 ${y} 個同名項目",
 	"filterMatchNone": "均不滿足",
 	"showLockedNotebooks": "鎖定後仍在文件樹顯示",
 	"showLockedNotebooksDesc": "在文件樹原位置顯示加密筆記本名稱和鎖定圖示，點擊後輸入主密碼解鎖",

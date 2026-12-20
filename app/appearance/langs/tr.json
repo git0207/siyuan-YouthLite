@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Toplu alt belge oluştur",
+	"batchCreateSubDocTip": "Her satıra bir ad girin veya yapıştırın. Alt belgeler geçerli sayfanın altında oluşturulur; mevcut adlar atlanır",
+	"batchCreateSubDocPlaceholder": "Her satıra bir ad",
+	"batchCreateSubDocCount": "${x} alt belge oluştur; ${y} yinelenen adı atla",
+	"batchCreateSubDocProgress": "Oluşturuluyor ${x}/${y}",
+	"batchCreateSubDocLimit": "Tek seferde en fazla ${x} alt belge oluşturabilirsiniz; ${y} tanesi hazır. Bunları gruplara ayırın",
+	"batchCreateSubDocResult": "${x} alt belge oluşturuldu; ${y} yinelenen ad atlandı",
 	"filterMatchNone": "Hiçbiriyle eşleşmez",
 	"showLockedNotebooks": "Kilitli not defterlerini belge ağacında göster",
 	"showLockedNotebooksDesc": "Şifreli not defterinin adı ve kilit simgesi belge ağacındaki yerinde kalır. Kilidi açmak için not defterine tıklayıp ana parolayı girin",

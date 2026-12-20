@@ -674,6 +674,7 @@ const breadcrumbBuiltinChildren = [
     node("indent", lang("indent")),
     node("command-panel", lang("commandPanel")),
     node("new-sub-doc", lang("newSubDoc")),
+    node("batch-create-sub-doc", lang("batchCreateSubDoc")),
     node("readonly", lang("lockEdit")),
     node("doc", lang("entryDocumentMenu")),
     node("more", lang("more")),

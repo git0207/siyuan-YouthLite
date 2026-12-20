@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Crea sottodocumenti in blocco",
+	"batchCreateSubDocTip": "Inserisci o incolla un nome per riga. I sottodocumenti vengono creati sotto la pagina corrente; i nomi esistenti vengono saltati",
+	"batchCreateSubDocPlaceholder": "Un nome per riga",
+	"batchCreateSubDocCount": "Crea ${x} sottodocumenti; salta ${y} duplicati",
+	"batchCreateSubDocProgress": "Creazione ${x}/${y}",
+	"batchCreateSubDocLimit": "È possibile creare al massimo ${x} sottodocumenti alla volta; ${y} sono pronti. Dividi in più gruppi",
+	"batchCreateSubDocResult": "Creati ${x} sottodocumenti; saltati ${y} duplicati",
 	"filterMatchNone": "Non corrisponde a nessuno",
 	"showLockedNotebooks": "Mostra i taccuini bloccati nell’albero dei documenti",
 	"showLockedNotebooksDesc": "Il nome del taccuino cifrato e l’icona del lucchetto restano al loro posto nell’albero dei documenti. Fai clic sul taccuino e inserisci la password principale per sbloccarlo",

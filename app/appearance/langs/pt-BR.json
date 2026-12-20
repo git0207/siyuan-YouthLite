@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Criar subdocumentos em lote",
+	"batchCreateSubDocTip": "Digite ou cole um nome por linha. Os subdocumentos são criados abaixo da página atual; nomes existentes são ignorados",
+	"batchCreateSubDocPlaceholder": "Um nome por linha",
+	"batchCreateSubDocCount": "Criar ${x} subdocumentos; ignorar ${y} duplicados",
+	"batchCreateSubDocProgress": "Criando ${x}/${y}",
+	"batchCreateSubDocLimit": "É possível criar no máximo ${x} subdocumentos por vez; ${y} estão prontos. Divida em lotes",
+	"batchCreateSubDocResult": "Criados ${x} subdocumentos; ignorados ${y} duplicados",
 	"filterMatchNone": "Não corresponder a nenhum",
 	"showLockedNotebooks": "Mostrar cadernos bloqueados na árvore de documentos",
 	"showLockedNotebooksDesc": "O nome do caderno criptografado e o ícone de cadeado permanecem na posição original na árvore de documentos. Clique no caderno e digite a senha mestra para desbloqueá-lo",

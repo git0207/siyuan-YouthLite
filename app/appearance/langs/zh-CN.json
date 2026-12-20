@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "批量创建子文档",
+	"batchCreateSubDocTip": "每行输入或粘贴一个名称，子文档会创建在当前页面下。已存在的同名子文档会跳过",
+	"batchCreateSubDocPlaceholder": "每行一个名称",
+	"batchCreateSubDocCount": "将创建 ${x} 个子文档，跳过 ${y} 个同名项",
+	"batchCreateSubDocProgress": "正在创建 ${x}/${y}",
+	"batchCreateSubDocLimit": "一次最多创建 ${x} 个子文档，当前已识别 ${y} 个待创建名称，请分批创建",
+	"batchCreateSubDocResult": "已创建 ${x} 个子文档，跳过 ${y} 个同名项",
 	"filterMatchNone": "均不满足",
 	"showLockedNotebooks": "锁定后仍在文档树显示",
 	"showLockedNotebooksDesc": "在文档树原位置显示加密笔记本名称和锁图标，点击后输入主密码解锁",

@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Mehrere Unterdokumente erstellen",
+	"batchCreateSubDocTip": "Geben Sie einen Namen pro Zeile ein oder fügen Sie ihn ein. Unterdokumente werden unter der aktuellen Seite erstellt; vorhandene Namen werden übersprungen",
+	"batchCreateSubDocPlaceholder": "Ein Name pro Zeile",
+	"batchCreateSubDocCount": "${x} Unterdokumente erstellen; ${y} Duplikate überspringen",
+	"batchCreateSubDocProgress": "Erstelle ${x}/${y}",
+	"batchCreateSubDocLimit": "Es können höchstens ${x} Unterdokumente auf einmal erstellt werden; ${y} sind bereit. Bitte in Stapel aufteilen",
+	"batchCreateSubDocResult": "${x} Unterdokumente erstellt; ${y} Duplikate übersprungen",
 	"filterMatchNone": "Keine erfüllen",
 	"showLockedNotebooks": "Gesperrte Notizbücher im Dokumentbaum anzeigen",
 	"showLockedNotebooksDesc": "Name und Schlosssymbol verschlüsselter Notizbücher bleiben im Dokumentbaum an ihrer Position. Zum Entsperren klicken und das Hauptpasswort eingeben",

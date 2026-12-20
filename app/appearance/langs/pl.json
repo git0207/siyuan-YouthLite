@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Utwórz poddokumenty zbiorczo",
+	"batchCreateSubDocTip": "Wprowadź lub wklej jedną nazwę w wierszu. Poddokumenty są tworzone pod bieżącą stroną; istniejące nazwy są pomijane",
+	"batchCreateSubDocPlaceholder": "Jedna nazwa w wierszu",
+	"batchCreateSubDocCount": "Utwórz ${x} poddokumentów; pomiń ${y} duplikatów",
+	"batchCreateSubDocProgress": "Tworzenie ${x}/${y}",
+	"batchCreateSubDocLimit": "Jednorazowo można utworzyć maksymalnie ${x} poddokumentów; ${y} oczekuje na utworzenie. Podziel je na partie",
+	"batchCreateSubDocResult": "Utworzono ${x} poddokumentów; pominięto ${y} duplikatów",
 	"filterMatchNone": "Nie pasuje żaden",
 	"showLockedNotebooks": "Pokazuj zablokowane notatniki w drzewie dokumentów",
 	"showLockedNotebooksDesc": "Nazwa zaszyfrowanego notatnika i ikona kłódki pozostają na swoim miejscu w drzewie dokumentów. Kliknij notatnik i wpisz hasło główne, aby go odblokować",

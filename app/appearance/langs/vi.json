@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Tạo hàng loạt tài liệu con",
+	"batchCreateSubDocTip": "Nhập hoặc dán mỗi dòng một tên. Tài liệu con được tạo dưới trang hiện tại; tên đã tồn tại sẽ được bỏ qua",
+	"batchCreateSubDocPlaceholder": "Mỗi dòng một tên",
+	"batchCreateSubDocCount": "Tạo ${x} tài liệu con; bỏ qua ${y} mục trùng",
+	"batchCreateSubDocProgress": "Đang tạo ${x}/${y}",
+	"batchCreateSubDocLimit": "Mỗi lần chỉ có thể tạo tối đa ${x} tài liệu con; ${y} đang chờ tạo. Hãy chia thành nhiều đợt",
+	"batchCreateSubDocResult": "Đã tạo ${x} tài liệu con; bỏ qua ${y} mục trùng",
 	"filterMatchNone": "Không đáp ứng điều kiện nào",
 	"showLockedNotebooks": "Hiển thị sổ tay đã khóa trong cây tài liệu",
 	"showLockedNotebooksDesc": "Giữ tên sổ tay mã hóa và biểu tượng khóa ở vị trí cũ trong cây tài liệu. Nhấp vào sổ tay và nhập mật khẩu chính để mở khóa",

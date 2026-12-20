@@ -21,6 +21,7 @@ import {focusByRange} from "../util/selectionOffsets";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
 import {newFileInTree} from "../../util/newFile";
+import {openBatchCreateSubDocDialog} from "../header/batchCreateSubDoc";
 import {saveLayout} from "../../layout/util";
 /// #endif
 /// #if !BROWSER
@@ -123,6 +124,7 @@ export class Breadcrumb {
 ${padHTML}
 ${isMobile() ? `<button class="${menuButtonClass}" data-type="command-panel" data-breadcrumb-entry="command-panel" aria-label="${escapeAttr(window.siyuan.languages.commandPanel)}"><svg><use xlink:href="#iconTerminal"></use></svg></button>` : ""}
 ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonly ? `<button type="button" class="${menuButtonClass}" data-type="new-sub-doc" data-breadcrumb-entry="new-sub-doc" aria-label="${escapeAttr(window.siyuan.languages.newSubDoc)}"><svg><use xlink:href="#iconAddDoc"></use></svg></button>` : ""}
+${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonly ? `<button type="button" class="${menuButtonClass}" data-type="batch-create-sub-doc" data-breadcrumb-entry="batch-create-sub-doc" aria-label="${escapeAttr(window.siyuan.languages.batchCreateSubDoc)}"><svg><use xlink:href="#iconList"></use></svg></button>` : ""}
 <button class="block__icon fn__flex-center ariaLabel${window.siyuan.config.readonly ? " fn__none" : ""}" aria-label="${window.siyuan.languages.lockEdit}" data-type="readonly" data-breadcrumb-entry="readonly" data-subtype="unlock"><svg><use xlink:href="#iconUnlock"></use></svg></button>
 <button class="${menuButtonClass}" data-type="doc" data-breadcrumb-entry="doc" aria-label="${isMac() ? window.siyuan.languages.gutterTip2 : window.siyuan.languages.gutterTip2.replace("⇧", "Shift+")}"><svg><use xlink:href="#iconFile"></use></svg></button>
 <button class="${menuButtonClass}" data-type="more" data-breadcrumb-entry="more" aria-label="${window.siyuan.languages.more}"><svg><use xlink:href="#iconMore"></use></svg></button>
@@ -206,6 +208,13 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
                     if (!this.destroyed && !window.siyuan.config.readonly && protyle.notebookId &&
                         protyle.block.rootID && protyle.path?.endsWith(`/${protyle.block.rootID}.sy`)) {
                         newFileInTree(protyle.app, protyle.notebookId, protyle.path);
+                    }
+                    break;
+                } else if (type === "batch-create-sub-doc") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!this.destroyed && !window.siyuan.config.readonly) {
+                        void openBatchCreateSubDocDialog(protyle);
                     }
                     break;
                 /// #else

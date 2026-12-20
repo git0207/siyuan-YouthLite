@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Meerdere subdocumenten maken",
+	"batchCreateSubDocTip": "Voer één naam per regel in of plak deze. Subdocumenten worden onder de huidige pagina gemaakt; bestaande namen worden overgeslagen",
+	"batchCreateSubDocPlaceholder": "Eén naam per regel",
+	"batchCreateSubDocCount": "Maak ${x} subdocumenten; sla ${y} duplicaten over",
+	"batchCreateSubDocProgress": "Bezig met maken ${x}/${y}",
+	"batchCreateSubDocLimit": "Er kunnen maximaal ${x} subdocumenten tegelijk worden gemaakt; ${y} staan klaar. Splits ze in batches",
+	"batchCreateSubDocResult": "${x} subdocumenten gemaakt; ${y} duplicaten overgeslagen",
 	"filterMatchNone": "Geen van deze matchen",
 	"showLockedNotebooks": "Vergrendelde notitieboeken in de documentboom tonen",
 	"showLockedNotebooksDesc": "De naam van het versleutelde notitieboek en het slotpictogram blijven op hun plek in de documentboom. Klik op het notitieboek en voer het hoofdwachtwoord in om het te ontgrendelen",

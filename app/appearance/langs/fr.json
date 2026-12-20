@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Créer plusieurs sous-documents",
+	"batchCreateSubDocTip": "Saisissez ou collez un nom par ligne. Les sous-documents sont créés sous la page actuelle ; les noms existants sont ignorés",
+	"batchCreateSubDocPlaceholder": "Un nom par ligne",
+	"batchCreateSubDocCount": "Créer ${x} sous-documents ; ignorer ${y} doublons",
+	"batchCreateSubDocProgress": "Création ${x}/${y}",
+	"batchCreateSubDocLimit": "Vous pouvez créer au maximum ${x} sous-documents à la fois ; ${y} sont prêts. Répartissez-les en lots",
+	"batchCreateSubDocResult": "${x} sous-documents créés ; ${y} doublons ignorés",
 	"filterMatchNone": "Aucune correspondance",
 	"showLockedNotebooks": "Afficher les carnets verrouillés dans l’arborescence des documents",
 	"showLockedNotebooksDesc": "Le nom du carnet chiffré et l’icône de cadenas restent à leur place dans l’arborescence. Cliquez sur le carnet et saisissez le mot de passe principal pour le déverrouiller",

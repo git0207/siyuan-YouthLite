@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Batch create sub docs",
+	"batchCreateSubDocTip": "Enter or paste one name per line. Sub docs are created under the current page; existing names are skipped",
+	"batchCreateSubDocPlaceholder": "One name per line",
+	"batchCreateSubDocCount": "Create ${x} sub docs; skip ${y} duplicates",
+	"batchCreateSubDocProgress": "Creating ${x}/${y}",
+	"batchCreateSubDocLimit": "At most ${x} sub docs can be created at once; ${y} are ready to create. Split them into batches",
+	"batchCreateSubDocResult": "Created ${x} sub docs; skipped ${y} duplicates",
 	"filterMatchNone": "Match none",
 	"showLockedNotebooks": "Show locked notebooks in the document tree",
 	"showLockedNotebooksDesc": "Keep the encrypted notebook name and lock icon in place in the document tree. Click the notebook and enter the master password to unlock it",

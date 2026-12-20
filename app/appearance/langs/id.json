@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Buat beberapa sub-dokumen sekaligus",
+	"batchCreateSubDocTip": "Masukkan atau tempelkan satu nama per baris. Sub-dokumen dibuat di bawah halaman saat ini; nama yang sudah ada akan dilewati",
+	"batchCreateSubDocPlaceholder": "Satu nama per baris",
+	"batchCreateSubDocCount": "Buat ${x} sub-dokumen; lewati ${y} duplikat",
+	"batchCreateSubDocProgress": "Membuat ${x}/${y}",
+	"batchCreateSubDocLimit": "Paling banyak ${x} sub-dokumen dapat dibuat sekaligus; ${y} siap dibuat. Bagi menjadi beberapa batch",
+	"batchCreateSubDocResult": "${x} sub-dokumen dibuat; ${y} duplikat dilewati",
 	"filterMatchNone": "Tidak cocok dengan satu pun",
 	"showLockedNotebooks": "Tampilkan buku catatan terkunci di pohon dokumen",
 	"showLockedNotebooksDesc": "Nama buku catatan terenkripsi dan ikon gembok tetap di posisi semula dalam pohon dokumen. Klik buku catatan dan masukkan kata sandi utama untuk membukanya",

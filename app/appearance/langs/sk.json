@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "Hromadne vytvoriť poddokumenty",
+	"batchCreateSubDocTip": "Zadajte alebo vložte jeden názov na riadok. Poddokumenty sa vytvoria pod aktuálnou stránkou; existujúce názvy sa preskočia",
+	"batchCreateSubDocPlaceholder": "Jeden názov na riadok",
+	"batchCreateSubDocCount": "Vytvoriť ${x} poddokumentov; preskočiť ${y} duplikátov",
+	"batchCreateSubDocProgress": "Vytváranie ${x}/${y}",
+	"batchCreateSubDocLimit": "Naraz možno vytvoriť najviac ${x} poddokumentov; ${y} čaká na vytvorenie. Rozdeľte ich na dávky",
+	"batchCreateSubDocResult": "Vytvorené: ${x} poddokumentov; preskočené: ${y} duplikátov",
 	"filterMatchNone": "Nezodpovedá žiadne",
 	"showLockedNotebooks": "Zobrazovať zamknuté zápisníky v strome dokumentov",
 	"showLockedNotebooksDesc": "Názov šifrovaného zápisníka a ikona zámku zostanú na svojom mieste v strome dokumentov. Kliknite na zápisník a zadajte hlavné heslo na odomknutie",

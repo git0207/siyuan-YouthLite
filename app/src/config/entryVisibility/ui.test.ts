@@ -52,8 +52,9 @@ test("entry settings show exit only on native tablets without changing the persi
     const hasExit = (catalog: typeof entryCatalog) => catalog.find(item => item.key === TOP_BAR_ROOT_PATH)
         .children.some(item => item.key === "barExit");
     assert.equal(hasExit(exports.catalog()), false);
-    assert.ok(exports.catalog().find(item => item.key === BREADCRUMB_ROOT_PATH)
-        .children.some(item => item.key === "new-sub-doc"));
+    const visibleBreadcrumbKeys = exports.catalog().find(item => item.key === BREADCRUMB_ROOT_PATH).children.map(item => item.key);
+    assert.ok(visibleBreadcrumbKeys.includes("new-sub-doc"));
+    assert.ok(visibleBreadcrumbKeys.includes("batch-create-sub-doc"));
     assert.equal(exports.catalog().find(item => item.key === TOOLBAR_ENTRY_ROOT_PATH)
         .children.some(item => item.key.startsWith("mobile-")), false);
     assert.equal(hasExit(entryCatalog), true);

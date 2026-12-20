@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "יצירת תתי מסמכים בקבוצה",
+	"batchCreateSubDocTip": "הזן או הדבק שם אחד בכל שורה. תתי המסמכים נוצרים תחת הדף הנוכחי; שמות קיימים ידולגו",
+	"batchCreateSubDocPlaceholder": "שם אחד בכל שורה",
+	"batchCreateSubDocCount": "צור ${x} תתי מסמכים; דלג על ${y} כפולים",
+	"batchCreateSubDocProgress": "יוצר ${x}/${y}",
+	"batchCreateSubDocLimit": "אפשר ליצור לכל היותר ${x} תתי מסמכים בבת אחת; ${y} מוכנים ליצירה. יש לחלק לקבוצות",
+	"batchCreateSubDocResult": "נוצרו ${x} תתי מסמכים; דולגו ${y} כפולים",
 	"filterMatchNone": "ללא התאמה לאף אחד",
 	"showLockedNotebooks": "הצגת מחברות נעולות בעץ המסמכים",
 	"showLockedNotebooksDesc": "שם המחברת המוצפנת וסמל המנעול נשארים במקומם בעץ המסמכים. לחצו על המחברת והזינו את הסיסמה הראשית כדי לבטל את הנעילה",

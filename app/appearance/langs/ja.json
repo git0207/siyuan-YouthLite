@@ -1,4 +1,11 @@
 {
+	"batchCreateSubDoc": "サブドキュメントを一括作成",
+	"batchCreateSubDocTip": "1行に1つずつ名前を入力または貼り付けてください。現在のページの下にサブドキュメントを作成します。既存の同名サブドキュメントはスキップされます",
+	"batchCreateSubDocPlaceholder": "1行に1つの名前",
+	"batchCreateSubDocCount": "${x} 件のサブドキュメントを作成、${y} 件の重複をスキップ",
+	"batchCreateSubDocProgress": "作成中 ${x}/${y}",
+	"batchCreateSubDocLimit": "一度に作成できるサブドキュメントは最大 ${x} 個です。${y} 個が作成待ちです。バッチに分けてください",
+	"batchCreateSubDocResult": "${x} 件のサブドキュメントを作成し、${y} 件の重複をスキップしました",
 	"filterMatchNone": "いずれにも一致しない",
 	"showLockedNotebooks": "ロックされたノートブックをドキュメントツリーに表示",
 	"showLockedNotebooksDesc": "暗号化ノートブックの名前と鍵アイコンをドキュメントツリーの元の位置に表示します。クリックしてマスターパスワードを入力するとロックを解除できます",
