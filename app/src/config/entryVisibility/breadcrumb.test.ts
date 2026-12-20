@@ -9,7 +9,7 @@ import * as profile from "./profile";
 import {getPluginBreadcrumbEntryKey} from "../../plugin/breadcrumbButtonRegistry";
 
 const {parse} = require("ifdef-loader/preprocessor");
-const keys = ["undo", "redo", "outdent", "indent", "command-panel", "readonly", "doc", "more"];
+const keys = ["undo", "redo", "outdent", "indent", "command-panel", "new-sub-doc", "readonly", "doc", "more"];
 const root = catalog.BREADCRUMB_ROOT_PATH;
 
 test("breadcrumb catalog matches built-in markup and preserves existing profile defaults", () => {
@@ -60,7 +60,7 @@ for (const mobile of [false, true]) {
             children.push(item);
         }};
         const custom = {id: "custom", entries: {[`${root}.readonly`]: false, [`${root}.${pluginKey}`]: false},
-            orders: {[root]: ["more", "plugin:unavailable:button", pluginKey, "doc", "readonly", "command-panel",
+            orders: {[root]: ["more", "plugin:unavailable:button", pluginKey, "doc", "readonly", "new-sub-doc", "command-panel",
                 "indent", "outdent", "redo", "undo"]}};
         const config = {active: "custom", profiles: [custom]};
         const saved = JSON.stringify(custom);

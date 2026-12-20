@@ -16,6 +16,8 @@ import {isMac, readText} from "../util/compatibility";
 import dayjs from "dayjs";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
+import {docTreeDataSource} from "../../layout/dock/docTree/dataSource";
+import {affectsChildDocs, listChildDocs} from "./childDocs";
 /// #endif
 import {getDocDisplayName, isEncryptedBox} from "../../util/pathName";
 import {commonHotkey} from "../wysiwyg/commonHotkey";
@@ -44,6 +46,60 @@ import {callMobileAppShowKeyboard} from "../../mobile/util/mobileAppUtil";
 /// #endif
 
 export class Title {
+    /// #if !MOBILE
+    public childList: HTMLElement;
+    private childIDs = new Set<string>();
+    private childRequest = 0;
+    private childTimer: number;
+
+    public refreshChildren(event?: IWebSocketData) {
+        const {block, notebookId, model, options, app} = this.protyle;
+        if (!model || !block?.rootID || !notebookId || options.history?.snapshot || options.backlinkData) return;
+        const parentID = block.rootID;
+        if (event && (!this.childList || !affectsChildDocs(parentID, this.childIDs, event))) return;
+        clearTimeout(this.childTimer);
+        const request = ++this.childRequest;
+        if (!this.childList) {
+            this.childList = document.createElement("div");
+            this.childList.className = "protyle-children b3-list b3-list--background fn__none";
+            this.element.after(this.childList);
+        }
+        const list = this.childList;
+        if (list.dataset.parentId !== parentID || block.parentID !== parentID) {
+            list.classList.add("fn__none");
+            list.replaceChildren();
+            this.childIDs.clear();
+            list.dataset.parentId = parentID;
+        }
+        if (block.parentID !== parentID) return;
+        const current = () => request === this.childRequest && !this.destroyed &&
+            this.protyle.block.rootID === parentID && this.protyle.notebookId === notebookId;
+        this.childTimer = window.setTimeout(async () => {
+            try {
+                const files = await listChildDocs((offset, revision) =>
+                    docTreeDataSource.range({notebook: notebookId, parentID, offset, limit: 128, revision}), current);
+                if (!files || !current()) return;
+                this.childIDs = new Set(files.map(file => file.id));
+                const rows = files.map(file => {
+                    const row = document.createElement("button");
+                    row.type = "button";
+                    row.className = "b3-list-item";
+                    row.disabled = !!file.specTooNew;
+                    row.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconFileText"></use></svg><span></span>';
+                    row.lastElementChild.textContent = row.title = getDocDisplayName(file.name, file.titleEmpty);
+                    row.onclick = () => openFileById({app, id: file.id, notebookId,
+                        action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
+                    return row;
+                });
+                list.replaceChildren(...rows);
+                list.classList.toggle("fn__none", !rows.length);
+            } catch (error) {
+                if (current()) console.error(error);
+            }
+        }, event ? 80 : 0);
+    }
+    /// #endif
+
     public element: HTMLElement;
     public editElement: HTMLElement;
     private timeout: number;
@@ -683,6 +739,10 @@ export class Title {
 
     public destroy() {
         this.destroyed = true;
+        /// #if !MOBILE
+        clearTimeout(this.childTimer);
+        this.childList?.remove();
+        /// #endif
         this.sourceRequest++;
         this.cancelPendingInput();
         this.richEditor?.destroy();
@@ -692,6 +752,9 @@ export class Title {
     }
 
     public render(protyle: IProtyle, response: IWebSocketData) {
+        /// #if !MOBILE
+        this.refreshChildren();
+        /// #endif
         if (this.element.dataset.nodeId && this.element.dataset.nodeId !== protyle.block.rootID) {
             this.sourceRequest++;
             this.sourceLoading = undefined;

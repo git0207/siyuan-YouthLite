@@ -86,6 +86,7 @@ const getVisibleEntryCatalog = () => {
             {...item, children: item.children.filter(child => child.key !== "barExit")} : item);
     return sections.map(item => item.key === BREADCRUMB_ROOT_PATH ? {...item,
         children: item.children.filter(child => child.key === "command-panel" ? mobile :
+            child.key === "new-sub-doc" ? !mobile :
             ["undo", "redo", "outdent", "indent"].includes(child.key) ? padActions : true),
     } : item);
 };

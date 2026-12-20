@@ -599,6 +599,7 @@
 
   > .protyle-top {
     .protyle-title,
+    .protyle-children,
     .protyle-background__ia,
     .protyle-db-attr {
       margin-left: max(var(--b3-protyle-padding-left), var(--b3-protyle-min-padding-left, 0px));
@@ -980,6 +981,38 @@
         margin-top: -12px;
         margin-left: -70px;
       }
+    }
+  }
+}
+
+.protyle-children {
+  margin: 8px 16px -1em 24px;
+  font-size: var(--b3-font-size-editor);
+  font-family: var(--b3-font-family-protyle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 32vh;
+  overflow-y: auto;
+
+  > .b3-list-item {
+    margin: 0;
+    font: inherit;
+    min-height: 2.625em;
+    gap: .375em;
+
+    > svg {
+      flex: none;
+      width: 1.25em;
+      height: 1.25em;
+      opacity: .8;
+    }
+
+    > span {
+      line-height: 1.5;
+      border-bottom: 1px solid var(--b3-border-color);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 }
