@@ -466,7 +466,8 @@ test("toolbar catalog follows the default toolbar declaration", () => {
     assert.deepEqual(children.slice(familyIndex, familyIndex + 3).map(item => item.key),
         ["font-family", "font-size", "text"]);
     assert.deepEqual(children.filter((item) => !item.simple).map(item => item.key),
-        ["font-family", "font-size", "sup", "sub", "kbd", "inline-math"]);
+        ["ai", "agentQuote", "font-family", "font-size", "flashcardCloze", "sup", "sub", "kbd", "inline-math",
+            "format-painter"]);
 });
 
 test("inline text paste entries follow the menu order", () => {

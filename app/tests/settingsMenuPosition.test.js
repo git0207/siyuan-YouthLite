@@ -29,7 +29,7 @@ for (const [width, height] of [[1000, 760], [493, 376]]) {
                 "./menuPosition": load("src/menus/menuPosition.ts"),
                 "../util/functions": functions,
                 "../config/entryVisibility/runtime": {applyMenuEntryVisibility() {}},
-                "./menuGroup": {updateMenuItemGroupClasses() {}},
+                "./menuGroup": {groupSimpleBlockMenu: () => false, updateMenuItemGroupClasses() {}},
                 "../plugin/EventBusCore": {forEachPluginSubscriber() {}},
                 "../block/popoverLifecycle": {setPopoverMenuOpen() {}},
             });

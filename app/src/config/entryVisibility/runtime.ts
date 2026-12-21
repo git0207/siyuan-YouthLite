@@ -312,6 +312,16 @@ const normalizeSeparators = (itemsElement: Element) => {
     });
 };
 
+const getMenuItemPath = (item: Element, prefix: string) => {
+    // 简洁块菜单会把条目移入「更多」，需继续使用移动前的配置路径。
+    const explicitPath = item.getAttribute("data-youth-lite-entry-path");
+    if (explicitPath) {
+        return explicitPath;
+    }
+    const id = item.getAttribute("data-id");
+    return id ? `${prefix}.${id}` : "";
+};
+
 const sortMenuItems = (itemsElement: Element, prefix: string) => {
     const catalogNodes = getEntryCatalogChildren(prefix);
     if (catalogNodes) {
@@ -325,16 +335,16 @@ const sortMenuItems = (itemsElement: Element, prefix: string) => {
         }
         const id = item.getAttribute("data-id");
         const submenu = item.querySelector(":scope > .b3-menu__submenu > .b3-menu__items");
-        if (id && submenu && getEntryCatalogNode(`${prefix}.${id}`)) {
-            sortMenuItems(submenu, `${prefix}.${id}`);
+        const path = getMenuItemPath(item, prefix);
+        if (id && submenu && path && getEntryCatalogNode(path)) {
+            sortMenuItems(submenu, path);
         }
     });
 };
 
 const filterMenuItems = (itemsElement: Element, prefix: string) => {
     Array.from(itemsElement.children).forEach((item) => {
-        const id = item.getAttribute("data-id");
-        const path = id ? `${prefix}.${id}` : "";
+        const path = getMenuItemPath(item, prefix);
         if (item.classList.contains("b3-menu__separator")) {
             if (path && getEntryCatalogNode(path) && !isEntryVisible(path)) {
                 item.remove();

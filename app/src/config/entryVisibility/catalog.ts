@@ -550,8 +550,19 @@ const toolbarBuiltinChildren = [
             return separator(item.key);
         }
         const fontControl = ["font-family", "font-size"].includes(item.key);
-        const advancedFormat = ["sup", "sub", "kbd", "inline-math"].includes(item.key);
-        return node(item.key, lang(item.lang), !fontControl && !advancedFormat, undefined, undefined,
+        const simpleHidden = [
+            "ai",
+            "agentQuote",
+            "font-family",
+            "font-size",
+            "flashcardCloze",
+            "sup",
+            "sub",
+            "kbd",
+            "inline-math",
+            "format-painter",
+        ].includes(item.key);
+        return node(item.key, lang(item.lang), !simpleHidden, undefined, undefined,
             fontControl ? {
                 defaultVisible: () => typeof window === "undefined" || !window.siyuan.mobile,
                 customDefaultVisible: false,

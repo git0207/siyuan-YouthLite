@@ -3,7 +3,7 @@ import {setPosition} from "../util/setPosition";
 import {isScrollAboveMenu} from "../util/zIndex";
 import {getAnchoredMenuPosition} from "./menuPosition";
 import {bindMenuMouseScroll} from "./menuMouseScroll";
-import {updateMenuGroupsOnMutation, updateMenuItemGroupClasses} from "./menuGroup";
+import {groupSimpleBlockMenu, updateMenuGroupsOnMutation, updateMenuItemGroupClasses} from "./menuGroup";
 import {getVisibleSheetViewport, waitForSheetViewport} from "./sheetOpen";
 import {bindKeyboardSheetState} from "../mobile/util/keyboardSheetState";
 import {setSheetExpanded} from "./sheetActions";
@@ -29,6 +29,10 @@ let fullscreenScrimHideTimeout: number;
 const applyMenuConfig = (menuElement: HTMLElement) => {
     /// #if !MOBILE
     applyMenuEntryVisibility(menuElement);
+    const menuName = menuElement.getAttribute("data-name");
+    if (menuName === "block-single" || menuName === "block-multi") {
+        groupSimpleBlockMenu(menuElement, menuName === "block-multi" ? "gutter.multi" : "gutter.single");
+    }
     menuElement.querySelectorAll(".b3-menu__items").forEach(updateMenuItemGroupClasses);
     /// #endif
 };

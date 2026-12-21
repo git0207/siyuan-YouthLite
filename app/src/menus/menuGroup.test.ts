@@ -1,6 +1,6 @@
 import {describe, it} from "node:test";
 import * as assert from "node:assert/strict";
-import {updateMenuGroupsOnMutation, updateMenuItemGroupClasses} from "./menuGroup";
+import {planSimpleBlockMenu, updateMenuGroupsOnMutation, updateMenuItemGroupClasses} from "./menuGroup";
 
 const element = (...classes: string[]) => {
     const values = new Set(classes);
@@ -116,5 +116,49 @@ describe("menu groups", () => {
             assert.equal(item.classList.contains("b3-menu__item--group-first"), true);
             assert.equal(item.classList.contains("b3-menu__item--group-last"), true);
         }
+    });
+});
+
+describe("simple block menu planning", () => {
+    const entry = (id: string, advanced = false) => ({id, separator: false, advanced});
+    const separator = () => ({id: "", separator: true, advanced: false});
+
+    it("moves uncommon block actions into grouped More sections without changing common order", () => {
+        const plan = planSimpleBlockMenu([
+            entry("turnInto"),
+            entry("ai", true),
+            entry("copy"),
+            separator(),
+            entry("enter", true),
+            entry("insertBefore"),
+            entry("insertAfter"),
+            separator(),
+            entry("attr"),
+            entry("appearance"),
+            entry("layout", true),
+        ]);
+        assert.deepEqual(plan.commonGroups, [[0, 2], [5, 6], [8, 9]]);
+        assert.deepEqual(plan.advancedGroups, [[1], [4], [10]]);
+    });
+
+    it("keeps plugin and unknown entries in the first layer and drops empty separator groups", () => {
+        const plan = planSimpleBlockMenu([
+            separator(),
+            entry("plugin:demo:action"),
+            separator(),
+            entry("ai", true),
+            separator(),
+            separator(),
+            entry("layout", true),
+            separator(),
+        ]);
+        assert.deepEqual(plan.commonGroups, [[1]]);
+        assert.deepEqual(plan.advancedGroups, [[3], [6]]);
+    });
+
+    it("reports no removable first-layer items when every entry is advanced", () => {
+        const plan = planSimpleBlockMenu([entry("ai", true), separator(), entry("layout", true)]);
+        assert.deepEqual(plan.commonGroups, []);
+        assert.deepEqual(plan.advancedGroups, [[0], [2]]);
     });
 });

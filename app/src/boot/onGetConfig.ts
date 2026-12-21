@@ -18,6 +18,8 @@ import {dispatchEditorHistory} from "../protyle/undo/menuHistory";
 /// #endif
 import {Constants} from "../constants";
 import {appearanceConfigApi} from "../config/tabs/appearanceRuntime";
+import {config as configApi} from "../config/util/configApi";
+import {applyEntryVisibility} from "../config/entryVisibility/runtime";
 import {fetchPost, fetchSyncPost} from "../util/fetch";
 import {enqueueAppearanceUpdate, initAssets, setInlineStyle} from "../util/assets";
 import {renderSnippet} from "../config/util/snippets";
@@ -81,19 +83,44 @@ const initPageNavigation = async () => {
     if (storage[key] || config.readonly || isPublish || getHostCapabilities().remoteKernel) return;
     try {
         if (!config.editor.globalBreadcrumb) {
-            const result = await fetchSyncPost("/api/setting/patch", {editor: {globalBreadcrumb: true}});
-            if (result.code !== 0) return;
+            await configApi.set("editor.globalBreadcrumb", true);
             config.editor.globalBreadcrumb = true;
         }
         const options = {alwaysSelectOpenedFile: true, openFilesUseCurrentTab: true};
         if (!config.fileTree.alwaysSelectOpenedFile || !config.fileTree.openFilesUseCurrentTab) {
-            const result = await fetchSyncPost("/api/setting/patch", {fileTree: options});
-            if (result.code !== 0) return;
+            await configApi.set("fileTree", options);
             Object.assign(config.fileTree, options);
         }
+        storage[key] = true;
         await setStorageVal(key, true);
     } catch (error) {
         console.error("initialize page navigation failed", error);
+    }
+};
+
+// 首次进入简洁界面时启用一次，之后沿用用户在「菜单和按钮的显隐与排序」中的选择。
+const initSimpleEditing = async () => {
+    const key = "youth-lite-simple-editing";
+    const {config, storage, isPublish} = window.siyuan;
+    const visibility = config.appearance.entryVisibility;
+    if (!visibility || storage[key] || config.readonly || isPublish || getHostCapabilities().remoteKernel) return;
+    try {
+        if (visibility.active === "full" && !visibility.profiles?.length) {
+            await configApi.set("appearance.entryVisibility", {
+                version: visibility.version,
+                active: "simple",
+                profiles: [],
+            }, (data) => {
+                const entryVisibility = (data as Config.IAppearance | undefined)?.entryVisibility;
+                if (entryVisibility) {
+                    applyEntryVisibility(entryVisibility);
+                }
+            });
+        }
+        storage[key] = true;
+        await setStorageVal(key, true);
+    } catch (error) {
+        console.error("initialize simple editing failed", error);
     }
 };
 /// #endif
@@ -187,6 +214,9 @@ export const onGetConfig = async (isStart: boolean, app: App) => {
     /// #endif
     await Promise.all([layoutReady, windowReady, inlineStyleReady]);
     adjustLayout();
+    /// #if !BROWSER
+    await initSimpleEditing();
+    /// #endif
 };
 
 export const initWindow = async (app: App) => {

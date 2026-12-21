@@ -693,7 +693,7 @@ test("the real Menu popup, fullscreen and removal notify hover cancellation for 
         clearTimeout() {}, setTimeout() {},
     }, {
         "../util/functions": {isMobile: () => false},
-        "./menuGroup": {updateMenuItemGroupClasses() {}},
+        "./menuGroup": {groupSimpleBlockMenu: () => false, updateMenuItemGroupClasses() {}},
         "../config/entryVisibility/runtime": {applyMenuEntryVisibility() {}},
         "../block/popoverLifecycle": {setPopoverMenuOpen: (element: TestElement, open: boolean) => events.push({element, open})},
     }) as unknown as {Menu: {prototype: {popup: () => void, fullscreen: () => void, remove: () => void}}};

@@ -45,7 +45,7 @@ test("date and number field menus share placement, checked choices, cancellation
         const modules: Record<string, any> = {
             "../util/functions": {isMobile: () => mobile},
             "../protyle/util/compatibility": {updateHotkeyTip: (value: string) => value},
-            "./menuGroup": {updateMenuItemGroupClasses() {}},
+            "./menuGroup": {groupSimpleBlockMenu: () => false, updateMenuItemGroupClasses() {}},
             "../layout/getTopBarHeight": {getTopBarHeight: () => 0},
             "../protyle/util/hasClosest": {hasClosestByClassName: (element: Element, name: string) => element?.closest("." + name)},
             "../../../util/functions": {isMobile: () => mobile},
