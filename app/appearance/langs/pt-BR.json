@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "A subpágina foi criada sem substituir o parágrafo. Confira as subpáginas da página principal",
+	"childPage": "Página",
 	"deleteAllSubDocs": "Excluir todos os subdocumentos",
 	"batchNames": "Por nome",
 	"batchRange": "Intervalo de datas",

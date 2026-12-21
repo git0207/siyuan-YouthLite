@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Unterseite erstellt. Der Absatz blieb unverändert. Siehe die Unterseiten der übergeordneten Seite",
+	"childPage": "Seite",
 	"deleteAllSubDocs": "Alle Unterdokumente löschen",
 	"batchNames": "Nach Namen",
 	"batchRange": "Datumsbereich",

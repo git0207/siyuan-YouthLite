@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "子ページを作成しました。元の段落は変更していません。親ページの子ページ一覧をご確認ください",
+	"childPage": "ページ",
 	"deleteAllSubDocs": "すべての子ドキュメントを削除",
 	"batchNames": "名前で作成",
 	"batchRange": "日付範囲",

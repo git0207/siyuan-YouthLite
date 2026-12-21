@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "하위 페이지를 만들고 원래 문단을 유지했습니다. 상위 페이지의 하위 문서 목록에서 확인하세요",
+	"childPage": "페이지",
 	"deleteAllSubDocs": "모든 하위 문서 삭제",
 	"batchNames": "이름별",
 	"batchRange": "날짜 범위",

@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "子页面已创建，原段落未替换。请在父页面的子文档列表中查看",
+	"childPage": "页面",
 	"deleteAllSubDocs": "删除全部子文档",
 	"batchNames": "按名称",
 	"batchRange": "按日期范围",

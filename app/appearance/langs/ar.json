@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "تم إنشاء الصفحة الفرعية دون استبدال الفقرة. راجع قائمة الصفحات الفرعية في الصفحة الأم",
+	"childPage": "صفحة",
 	"deleteAllSubDocs": "حذف كل المستندات الفرعية",
 	"batchNames": "حسب الاسم",
 	"batchRange": "نطاق التواريخ",

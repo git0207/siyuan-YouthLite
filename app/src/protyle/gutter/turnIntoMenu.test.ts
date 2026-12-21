@@ -21,12 +21,21 @@ test("default conversion order matches the toolbar while retaining every extra i
     for (const multi of [false, true]) {
         const defaults = getEntryCatalogChildren(`gutter.${multi ? "multi" : "single"}.turnInto`).map(item => item.key);
         assert.deepEqual(defaults.filter(key => common.includes(key)), common);
-        assert.deepEqual([...defaults].sort(), legacyOrder(multi).sort());
-        assert.deepEqual(defaults.filter(key => !common.includes(key)), legacyOrder(multi).filter(key => !common.includes(key)));
+        const previous = defaults.filter(key => key !== "childPage");
+        assert.deepEqual([...previous].sort(), legacyOrder(multi).sort());
+        assert.deepEqual(previous.filter(key => !common.includes(key)), legacyOrder(multi).filter(key => !common.includes(key)));
         assert.deepEqual(resolveEntryOrder(defaults, undefined, new Set()), defaults);
         assert.deepEqual(resolveEntryOrder(defaults, [], new Set()), defaults);
-        assert.deepEqual(orderGutterTurnIntoItems(legacyOrder(multi), key => key), defaults);
+        assert.deepEqual(orderGutterTurnIntoItems(legacyOrder(multi), key => key), previous);
     }
+});
+
+test("page conversion follows headings only in the single block menu", () => {
+    const entries = getEntryCatalogChildren("gutter.single.turnInto");
+    const page = entries[entries.findIndex(entry => entry.key === "heading6") + 1];
+    assert.equal(page.key, "childPage");
+    assert.equal(page.simple, true);
+    assert.ok(!getEntryCatalogChildren("gutter.multi.turnInto").some(entry => entry.key === "childPage"));
 });
 
 test("partial paragraph and heading menus keep their candidates and callbacks", () => {
@@ -94,13 +103,15 @@ test("saved conversion orders and visibility survive profile migration and defau
         const defaults = getEntryCatalogChildren(path).map(item => item.key);
         const saved = legacyOrder(multi);
         saved.splice(2, 0, "plugin:example:item");
+        const expected = [...saved];
+        if (!multi) expected.splice(expected.indexOf("heading6") + 1, 0, "childPage");
         const input = {name: "Custom", entries: {[`${path}.quote`]: false}, orders: {[path]: saved}};
         for (const version of [3, 4, 5, 6]) {
             const profile = normalizeEntryVisibilityImportProfile(input, version, {[path]: defaults});
             assert.deepEqual(profile, {...input, entries: {...input.entries, "editor.slash.menu.frequent": true}});
-            assert.deepEqual(mergeEntryOrderPreservingUnknown(defaults, profile.orders[path]), saved);
+            assert.deepEqual(mergeEntryOrderPreservingUnknown(defaults, profile.orders[path]), expected);
             assert.deepEqual(resolveEntryOrder(defaults, profile.orders[path], new Set()),
-                saved.filter(key => key !== "plugin:example:item"));
+                expected.filter(key => key !== "plugin:example:item"));
         }
         const custom = ["callout", "heading2", "paragraph", "list"];
         const resolved = resolveEntryOrder(defaults, custom, new Set());

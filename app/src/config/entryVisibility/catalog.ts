@@ -235,6 +235,7 @@ const gutterCopyChildren = (single = false) => [
 ];
 
 const gutterTurnInto = (multi: boolean) => node("turnInto", lang("turnInto"), true, orderGutterTurnIntoItems([
+        ...(!multi ? [node("childPage", lang("childPage"))] : []),
         node("removeList", lang("removeList")),
         node("list", lang("list")),
         node("orderedList", lang("ordered-list")),

@@ -130,7 +130,7 @@ test("remove list merges into saved conversion menus and preserves plugin slots"
         saved.splice(1, 0, "plugin:example:item");
         const merged = mergeEntryOrderPreservingUnknown(defaults, saved);
         assert.deepEqual(merged.filter(key => key !== "removeList"), saved);
-        assert.equal(merged[merged.indexOf("heading6") + 1], "removeList");
+        assert.equal(merged[merged.indexOf(path === "gutter.single.turnInto" ? "childPage" : "heading6") + 1], "removeList");
         const separators = new Set(entries.filter(item => item.type === "separator").map(item => item.key));
         assert.deepEqual(resolveEntryOrder([...defaults, "plugin:example:item"], merged, separators), merged);
         assert.deepEqual(resolveEntryOrder(["paragraph", "removeList"], merged, separators), ["removeList", "paragraph"]);

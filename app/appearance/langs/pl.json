@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Utworzono podstronę bez zastępowania akapitu. Sprawdź listę podstron na stronie nadrzędnej",
+	"childPage": "Strona",
 	"deleteAllSubDocs": "Usuń wszystkie dokumenty podrzędne",
 	"batchNames": "Według nazwy",
 	"batchRange": "Zakres dat",

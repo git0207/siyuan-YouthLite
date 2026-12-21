@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Sottopagina creata senza sostituire il paragrafo. Controlla le sottopagine della pagina principale",
+	"childPage": "Pagina",
 	"deleteAllSubDocs": "Elimina tutti i sottodocumenti",
 	"batchNames": "Per nome",
 	"batchRange": "Intervallo di date",

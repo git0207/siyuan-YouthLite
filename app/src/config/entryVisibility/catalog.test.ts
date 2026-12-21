@@ -825,7 +825,8 @@ test("paragraph and headings precede list conversions across block menu scopes",
         assert.deepEqual(keys.slice(headingIndex, headingIndex + headingKeys.length), headingKeys);
         assert.deepEqual(keys.filter(key => ["list", "orderedList", "check", "quote", "callout"].includes(key)),
             ["list", "orderedList", "check", "quote", "callout"]);
-        assert.equal(keys[headingIndex + headingKeys.length], "removeList");
+        const afterHeadings = headingIndex + headingKeys.length;
+        assert.equal(keys[afterHeadings + (path === "gutter.single.turnInto" ? 1 : 0)], "removeList");
         headingKeys.forEach(key => {
             const entry = getEntryCatalogNode(`${path}.${key}`);
             assert.equal(entry?.type, "entry");

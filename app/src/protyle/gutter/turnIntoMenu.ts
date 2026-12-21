@@ -4,6 +4,7 @@ import {reorderEntrySlots} from "../../config/entryVisibility/order";
 const turnIntoOrder = [
     "paragraph",
     "heading1", "heading2", "heading3", "heading4", "heading5", "heading6",
+    "childPage",
     "removeList", "list", "orderedList", "check", "listMindmap", "includeSublists",
     "quote", "callout",
     "calloutNote", "calloutTip", "calloutImportant", "calloutWarning", "calloutCaution", "calloutCustom",

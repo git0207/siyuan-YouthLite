@@ -53,6 +53,9 @@ import {toggleListMindmap} from "../render/listMindmap";
 import {createBlockHeightMenu, getBlockHeightTarget, setBlockHeight} from "./height";
 import {createTableHeightMenu} from "../util/tableHeight";
 import {orderGutterTurnIntoItems} from "./turnIntoMenu";
+/// #if !MOBILE
+import {paragraphPageItem} from "./paragraphPage";
+/// #endif
 import {
     getContenteditableElement,
     getEmbedGutterOperationContext,
@@ -1581,6 +1584,12 @@ export class Gutter {
         }
         // "heading1-6", "list", "ordered-list", "check", "quote", "code", "table", "line", "math", "paragraph"
         if (type === "NodeParagraph" && allowStructuralMutation) {
+            /// #if !MOBILE
+            if (!isEmbedMenu) {
+                const page = paragraphPageItem(protyle, nodeElement);
+                if (page) turnIntoSubmenu.push(page);
+            }
+            /// #endif
             turnIntoSubmenu.push(this.turnsIntoOne({
                 menuId: "list",
                 icon: "iconList",

@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Alt sayfa oluşturuldu, paragraf değiştirilmedi. Üst sayfadaki alt sayfa listesini kontrol edin",
+	"childPage": "Sayfa",
 	"deleteAllSubDocs": "Tüm alt belgeleri sil",
 	"batchNames": "Ada göre",
 	"batchRange": "Tarih aralığı",

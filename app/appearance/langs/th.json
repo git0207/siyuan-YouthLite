@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "สร้างหน้าย่อยแล้วโดยไม่ได้แทนที่ย่อหน้า ตรวจสอบรายการหน้าย่อยในหน้าหลัก",
+	"childPage": "หน้า",
 	"deleteAllSubDocs": "ลบเอกสารย่อยทั้งหมด",
 	"batchNames": "ตามชื่อ",
 	"batchRange": "ช่วงวันที่",

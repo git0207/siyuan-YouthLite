@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Child page created. The paragraph was left unchanged. Check the parent page’s child list",
+	"childPage": "Page",
 	"deleteAllSubDocs": "Delete all subdocuments",
 	"batchNames": "By name",
 	"batchRange": "Date range",

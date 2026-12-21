@@ -1,4 +1,6 @@
 {
+	"childPageCreatedWithoutLink": "Đã tạo trang con và giữ nguyên đoạn văn. Kiểm tra danh sách trang con trên trang mẹ",
+	"childPage": "Trang",
 	"deleteAllSubDocs": "Xóa tất cả tài liệu con",
 	"batchNames": "Theo tên",
 	"batchRange": "Khoảng ngày",
