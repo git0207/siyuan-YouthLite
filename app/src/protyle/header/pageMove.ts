@@ -1,7 +1,7 @@
 import {showMessage} from "../../dialog/message";
 import {documentParentID} from "../../util/documentCreate";
 import {fetchSyncPost} from "../../util/fetch";
-import {childDeletePaths, pageBlocks, pageOrderPaths} from "./childDocs";
+import {childDeletePaths, pageBlocks, pageOrderMoves, pageOrderPaths} from "./childDocs";
 import {appendPageBlocks} from "./pageReference";
 
 type PageMove = {fromNotebook: string, fromPath: string, toNotebook: string, toPath: string, newPath: string};
@@ -68,6 +68,30 @@ const syncMove = async (move: PageMove) => {
 };
 
 let pending = Promise.resolve();
+
+// 只响应用户在目录里提交的排序，不监听正文排序也会触发的全局刷新通知。
+export const syncTreeOrder = (notebook: string, path: string) => {
+    if (path === "/" || window.siyuan.config.readonly) return;
+    pending = pending.then(async () => {
+        const rootID = documentParentID(path);
+        const list = await fetchSyncPost("/api/filetree/listDocsByPath", {notebook, path, maxListCount: 0, showHidden: true});
+        if (list.code !== 0 || !list.data.files?.length) return;
+        const ids = list.data.files.map(file => file.id);
+        const pages = await readPages(rootID, new Set(ids), notebook);
+        if (pages.size < 2) return;
+        const slots = Array.from(pages.values(), page => ({
+            id: page.dataset.nodeId,
+            parentID: page.parentElement?.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId || rootID,
+            previousID: page.previousElementSibling?.getAttribute("data-node-id") || undefined,
+        }));
+        const order = ids.filter(id => pages.has(id)).map(id => pages.get(id).dataset.nodeId);
+        const doOperations = pageOrderMoves(slots, order);
+        if (doOperations.length) {
+            await fetchSyncPost("/api/transactions", {reqId: Date.now(), transactions: [{doOperations}]});
+        }
+    }).catch(error => { failed(error); });
+    return pending;
+};
 
 export const syncPageOrder = (protyle: IProtyle) => {
     const {notebookId: notebook, path, block: {rootID}} = protyle;

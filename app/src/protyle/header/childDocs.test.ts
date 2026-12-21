@@ -1,6 +1,21 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, pageOrderPaths, standaloneChildID} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, pageOrderMoves, pageOrderPaths, standaloneChildID} from "./childDocs";
+
+it("replays tree order into the original page slots without moving intervening text", () => {
+    const slots = [
+        {id: "a", parentID: "doc", previousID: undefined},
+        {id: "b", parentID: "doc", previousID: "text"},
+        {id: "c", parentID: "doc", previousID: "b"},
+    ];
+    assert.deepEqual(pageOrderMoves(slots, ["a", "b", "c"]), []);
+    assert.deepEqual(pageOrderMoves(slots, ["c", "a", "b"]), [
+        {action: "move", id: "c", parentID: "doc", previousID: undefined},
+        {action: "move", id: "a", parentID: "doc", previousID: "text"},
+        {action: "move", id: "b", parentID: "doc", previousID: "a"},
+    ]);
+    assert.deepEqual(pageOrderMoves(slots, ["b", "c"]), []);
+});
 
 it("orders only page slots, keeping unlinked siblings and ignoring duplicates and foreign references", () => {
     const files = ["a", "legacy", "b", "c"].map(id => ({id, path: "/parent/" + id + ".sy"}));

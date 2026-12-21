@@ -3,6 +3,9 @@ import {fetchSyncPost} from "./fetch";
 import {getRelativeReorderRequest} from "./fileTreeMove";
 import {showMessage} from "../dialog/message";
 import {processMessage} from "./processMessage";
+/// #if !MOBILE
+import {syncTreeOrder} from "../protyle/header/pageMove";
+/// #endif
 
 const getMoveTarget = async (sourceIDs: string[], targetID: string) => {
     const responses = await Promise.all([targetID, ...sourceIDs].map(id =>
@@ -92,6 +95,9 @@ export const reorderSortedFileTree = async (sourceIDs: string[], targetID: strin
         return reorderSortedFileTree(sourceIDs, targetID, after);
     }
     if (response.data?.notebook !== undefined && response.data?.parentPath !== undefined) {
+        /// #if !MOBILE
+        if (response.data.changed) await syncTreeOrder(response.data.notebook, response.data.parentPath);
+        /// #endif
         return {notebook: response.data.notebook, parentPath: response.data.parentPath};
     }
 };

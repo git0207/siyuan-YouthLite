@@ -28,6 +28,16 @@ export const pageBlocks = (editor: ParentNode, children: ReadonlySet<string>) =>
     return pages;
 };
 
+// 从上到下填回原有页面位置。相邻页面的锚点必须使用前一个位置的新块 ID。
+export const pageOrderMoves = (slots: {id: string, parentID: string, previousID?: string}[], order: string[]) => {
+    const positions = new Map(slots.map((slot, i) => [slot.id, order[i]]));
+    if (positions.size !== order.length || new Set(order).size !== order.length ||
+        order.some(id => !positions.has(id))) return [];
+    return slots.flatMap(({id, parentID, previousID}, i) => id === order[i] ? [] : [{
+        action: "move" as const, id: order[i], parentID, previousID: positions.get(previousID) || previousID,
+    }]);
+};
+
 // 只交换已有正文占位的子文档，未插入正文的旧页面保留原目录位置。
 export const pageOrderPaths = (files: {id: string, path: string}[], order: Iterable<string>) => {
     const paths = new Map(files.map(file => [file.id, file.path]));
