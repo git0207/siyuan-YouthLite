@@ -11,24 +11,26 @@ import {getDocTreeItem} from "../layout/dock/docTree/rowData";
 import {childDeletePaths} from "../protyle/header/childDocs";
 import {showMessage} from "../dialog/message";
 
-export const deleteChildDocs = async (notebook: string, path: string, parent: string, selected?: ReadonlySet<string>) => {
-    if (window.siyuan.config.readonly || !path?.endsWith(".sy") || selected?.size === 0) return;
+export const deleteChildDocs = async (notebook: string, path: string, parent: string, selected?: ReadonlySet<string>,
+                                      stillCurrent?: () => boolean): Promise<boolean> => {
+    if (window.siyuan.config.readonly || !path?.endsWith(".sy") || selected?.size === 0) return false;
     const lang = window.siyuan.languages;
-    const response = await fetchSyncPost("/api/filetree/listDocsByPath", {
+    const list = () => fetchSyncPost("/api/filetree/listDocsByPath", {
         notebook, path, maxListCount: 0, showHidden: true,
     });
-    if (response.code !== 0) return;
+    const response = await list();
+    if (response.code !== 0) return false;
     const files = response.data.files || [];
     const paths = childDeletePaths(path, files, selected);
     if (!paths.length) {
         showMessage(lang.confirmActionFailed, 5000, "error");
-        return;
+        return false;
     }
     const hasRef = await checkBlockRef({scope: "documents", paths});
-    if (hasRef === undefined) return;
+    if (hasRef === undefined || (stillCurrent && !stillCurrent())) return false;
     const labels = files.filter(file => !selected || selected.has(file.id))
         .map(file => escapeHtml(file.titleEmpty ? lang._kernel[16] : file.name));
-    confirmDialog({
+    return new Promise<boolean>(resolve => confirmDialog({
         title: escapeHtml(selected ? lang.deleteOpConfirm : lang.deleteAllSubDocs),
         text: `<b>${escapeHtml(parent)}</b><div class="fn__hr"></div>
 ${lang.confirmRemoveAll.replace("${count}", String(paths.length))}
@@ -36,12 +38,26 @@ ${lang.confirmRemoveAll.replace("${count}", String(paths.length))}
 <div class="fn__hr"></div><div class="ft__smaller ft__on-surface">${lang.rollbackTip.replace("${x}", String(window.siyuan.config.editor.historyRetentionDays))}</div>
 ${hasRef ? getBlockRefWarningHTML() : ""}`,
         isDelete: true,
+        cancel: () => resolve(false),
         confirm: async () => {
-            if (window.siyuan.config.readonly) return;
+            if (stillCurrent) {
+                const latest = await list();
+                const current = latest.code === 0 ? childDeletePaths(path, latest.data.files || [], selected) : [];
+                const expected = new Set(paths);
+                if (!stillCurrent() || current.length !== paths.length || current.some(item => !expected.has(item))) {
+                    showMessage(lang.confirmActionFailed, 5000, "error");
+                    resolve(false);
+                    return;
+                }
+            }
+            if (window.siyuan.config.readonly) {
+                resolve(false);
+                return;
+            }
             const result = await fetchSyncPost("/api/filetree/removeDocs", {paths});
-            return result.code === 0;
+            resolve(result.code === 0);
         },
-    });
+    }));
 };
 /// #endif
 

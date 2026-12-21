@@ -1,6 +1,14 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, standaloneChildID} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, standaloneChildID} from "./childDocs";
+
+it("deletes only marked page blocks, once per child, never on cut or replacement", () => {
+    const ids = ["a", null, "b", "a"];
+    assert.deepEqual([...pageDeletionIDs(ids, "Delete")], ["a", "b"]);
+    assert.deepEqual([...pageDeletionIDs(ids, "Backspace")], ["a", "b"]);
+    assert.equal(pageDeletionIDs(ids, "remove").size, 0);
+    assert.equal(pageDeletionIDs([null, undefined], "Delete").size, 0);
+});
 
 it("only recognizes a standalone dynamic reference to a direct child, including version 10 links", () => {
     const children = new Set(["child"]);

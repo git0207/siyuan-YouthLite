@@ -1391,6 +1391,14 @@ export const keydown = (protyle: IProtyle, editorElement: HTMLElement) => {
             }
             if (selectText === "" && range.collapsed) {
                 const forward = event.key === "Delete" || matchHotKey("⌃D", event);
+                /// #if !MOBILE
+                if (nodeElement.hasAttribute("data-child-page") && !event.isComposing) {
+                    nodeElement.classList.add(BLOCK_SELECTION_CLASS);
+                    await runBlockSelectionDelete(event, () => removeBlock(protyle, nodeElement, range,
+                        forward ? "Delete" : "Backspace"));
+                    return;
+                }
+                /// #endif
                 const emptySemanticElement = getEmptySemanticInlineForDelete(range, forward);
                 if (emptySemanticElement) {
                     const oldHTML = nodeElement.outerHTML;

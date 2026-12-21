@@ -74,6 +74,10 @@ import {
     mergeCrossBlockSiblingListItems
 } from "./removeRange";
 import {confirmBlockRef} from "../../util/checkBlockRef";
+/// #if !MOBILE
+import {deleteChildDocs} from "../../editor/deleteFile";
+import {pageBlocks, pageDeletionIDs} from "../header/childDocs";
+/// #endif
 import {input} from "./input";
 import {getFoldedNavigationOwner} from "./verticalVisibility";
 import {isWindows} from "../util/compatibility";
@@ -715,6 +719,31 @@ IBlockRefCheckTargets => {
     };
 };
 
+/// #if !MOBILE
+const pendingPageDeletes = new WeakSet<IProtyle>();
+
+const deleteSelectedPages = async (protyle: IProtyle, elements: Element[], action: "Delete" | "Backspace" | "remove") => {
+    const ids = pageDeletionIDs(elements.map(element => element.getAttribute("data-child-page")), action);
+    if (!ids.size) return true;
+    if (pendingPageDeletes.has(protyle)) return false;
+    const {notebookId, path, block: {rootID}} = protyle;
+    const editor = protyle.wysiwyg.element;
+    const current = () => {
+        if (protyle.disabled || protyle.notebookId !== notebookId || protyle.block.rootID !== rootID ||
+            protyle.path !== path || !path?.endsWith(`/${rootID}.sy`) || !editor.isConnected ||
+            elements.some(element => !editor.contains(element))) return false;
+        const pages = pageBlocks(editor, ids);
+        return [...ids].every(id => elements.includes(pages.get(id)) && pages.get(id)?.dataset.childPage === id);
+    };
+    pendingPageDeletes.add(protyle);
+    try {
+        return current() && await deleteChildDocs(notebookId, path, protyle.title.getText(), ids, current);
+    } finally {
+        pendingPageDeletes.delete(protyle);
+    }
+};
+/// #endif
+
 export const removeCrossBlockRange = async (protyle: IProtyle, selectedRange: Range,
                                             startElement: HTMLElement, endElement: HTMLElement,
                                             skipRefCheck = false, replacement?: ICrossBlockReplacement) => {
@@ -769,6 +798,10 @@ export const removeCrossBlockRange = async (protyle: IProtyle, selectedRange: Ra
         if (checkTargets.elements.some(item => !item.isConnected || item.getAttribute("data-node-id") === null)) {
             return;
         }
+        /// #if !MOBILE
+        if (!replacement && checkTargets.elements.some(item => item.hasAttribute("data-child-page")) &&
+            !await deleteSelectedPages(protyle, checkTargets.elements, "Delete")) return;
+        /// #endif
     }
 
     let undoRange = selectedRange;
@@ -1113,6 +1146,11 @@ export const removeBlock = async (protyle: IProtyle, blockElement: Element, rang
             }
             focusedPreviousID = position.data.previousID;
         }
+        /// #if !MOBILE
+        // 在所有删除前置检查通过后再确认子文档，剪切及普通文本编辑不联动。
+        if (!skipRefCheck && selectElements.some(item => item.hasAttribute("data-child-page")) &&
+            !await deleteSelectedPages(protyle, selectElements, type)) return false;
+        /// #endif
         protyle.observerLoad?.disconnect();
         // 删除后，防止滚动条滚动后调用 get 请求，因为返回的请求已查找不到内容块了
         preventScroll(protyle);

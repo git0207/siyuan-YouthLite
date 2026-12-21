@@ -2,6 +2,9 @@ import type {IDocTreeRange} from "../../layout/dock/docTree/types";
 
 type Child = Pick<IFile, "id" | "specTooNew">;
 
+export const pageDeletionIDs = (ids: (string | null | undefined)[], action: "Delete" | "Backspace" | "remove") =>
+    new Set<string>(action === "remove" ? [] : ids.filter((id): id is string => !!id));
+
 export const standaloneChildID = (children: ReadonlySet<string>, ref: DOMStringMap, paragraph: string, label: string) => {
     if (ref.type === "block-ref" && ref.subtype === "d" && children.has(ref.id) &&
         paragraph.replace(/\u200b/g, "").trim() === label.replace(/\u200b/g, "").trim()) {
