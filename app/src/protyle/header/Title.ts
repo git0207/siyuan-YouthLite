@@ -17,7 +17,7 @@ import dayjs from "dayjs";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
 import {docTreeDataSource} from "../../layout/dock/docTree/dataSource";
-import {affectsChildDocs, listChildDocs} from "./childDocs";
+import {affectsChildDocs, listChildDocs, pageBlocks} from "./childDocs";
 import {bindChildSelection} from "./childSelection";
 /// #endif
 import {getDocDisplayName, isEncryptedBox} from "../../util/pathName";
@@ -52,6 +52,7 @@ export class Title {
     private childIDs = new Set<string>();
     private childRequest = 0;
     private childTimer: number;
+    private childObserver: MutationObserver;
 
     public refreshChildren(event?: IWebSocketData) {
         const {block, notebookId, model, options, app} = this.protyle;
@@ -59,6 +60,7 @@ export class Title {
         const parentID = block.rootID;
         if (event && (!this.childList || !affectsChildDocs(parentID, this.childIDs, event))) return;
         clearTimeout(this.childTimer);
+        this.childObserver?.disconnect();
         const request = ++this.childRequest;
         if (!this.childList) {
             this.childList = document.createElement("div");
@@ -81,21 +83,42 @@ export class Title {
                     docTreeDataSource.range({notebook: notebookId, parentID, offset, limit: 128, revision}), current);
                 if (!files || !current()) return;
                 this.childIDs = new Set(files.map(file => file.id));
-                const rows = files.map(file => {
-                    const row = document.createElement("button");
-                    row.type = "button";
-                    row.className = "b3-list-item";
-                    row.disabled = !!file.specTooNew;
-                    row.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconFileText"></use></svg><span></span>';
-                    row.lastElementChild.textContent = row.title = getDocDisplayName(file.name, file.titleEmpty);
-                    return row;
-                });
-                list.replaceChildren(...rows);
-                if (rows.length) {
-                    bindChildSelection(list, rows, files, notebookId, this.protyle.path, this.getText(),
-                        id => openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]}));
+                const editor = this.protyle.wysiwyg.element;
+                let last: Map<string, HTMLElement>;
+                const render = () => {
+                    if (!current()) return;
+                    const pages = pageBlocks(editor, this.childIDs);
+                    if (last && last.size === pages.size && [...pages].every(([id, el]) =>
+                        last.get(id) === el && el.dataset.childPage === id)) return;
+                    last = pages;
+                    editor.querySelectorAll("[data-child-page]").forEach(el => el.removeAttribute("data-child-page"));
+                    pages.forEach((el, id) => el.dataset.childPage = id);
+                    const visible = files.filter(file => !pages.has(file.id));
+                    const rows = visible.map(file => {
+                        const row = document.createElement("button");
+                        row.type = "button";
+                        row.className = "b3-list-item";
+                        row.disabled = !!file.specTooNew;
+                        row.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconFileText"></use></svg><span></span>';
+                        row.lastElementChild.textContent = row.title = getDocDisplayName(file.name, file.titleEmpty);
+                        return row;
+                    });
+                    list.replaceChildren(...rows);
+                    if (rows.length) {
+                        bindChildSelection(list, rows, visible, notebookId, this.protyle.path, this.getText(),
+                            id => openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]}));
+                    }
+                    list.classList.toggle("fn__none", !rows.length);
+                };
+                render();
+                if (files.length) {
+                    this.childObserver = new MutationObserver(records => {
+                        if (records.some(record => record.type !== "characterData" ||
+                            record.target.parentElement?.closest("[data-child-page], [data-type=NodeParagraph]")?.querySelector('[data-type="block-ref"]'))) render();
+                    });
+                    this.childObserver.observe(editor, {childList: true, subtree: true, characterData: true,
+                        attributes: true, attributeFilter: ["data-id", "data-subtype", "data-type"]});
                 }
-                list.classList.toggle("fn__none", !rows.length);
             } catch (error) {
                 if (current()) console.error(error);
             }
@@ -744,6 +767,7 @@ export class Title {
         this.destroyed = true;
         /// #if !MOBILE
         clearTimeout(this.childTimer);
+        this.childObserver?.disconnect();
         this.childList?.remove();
         /// #endif
         this.sourceRequest++;

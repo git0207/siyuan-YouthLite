@@ -3839,6 +3839,25 @@ export class WYSIWYG {
                 window.siyuan.menus.menu.popup({x, y});
                 return;
             }
+            /// #if !MOBILE
+            const pageBlock = target.closest("[data-child-page]");
+            if (pageBlock && protyle.gutter && !protyle.disabled) {
+                event.preventDefault();
+                hideElements(["util"], protyle);
+                const rect = pageBlock.getBoundingClientRect();
+                const left = rect.left > 330;
+                window.getSelection()?.removeAllRanges();
+                toggleMenu({
+                    target: pageBlock,
+                    toggle: false,
+                    build: () => {
+                        protyle.gutter.renderMenu(protyle, pageBlock);
+                    },
+                    show: menu => menu.popup({x: left ? rect.left - 22 : x, y, isLeft: left}),
+                });
+                return;
+            }
+            /// #endif
             // 数据库富文本预览会截断块祖先查询，从预览外侧定位所属的数据库和嵌入块。
             const richTextElement = hasClosestByClassName(target, "av__celltext--rich");
             const blockTarget = richTextElement ? richTextElement.parentElement : target;

@@ -1,4 +1,5 @@
 import {Dialog} from "../../dialog";
+import {appendPageBlocks} from "./pageReference";
 import {showMessage} from "../../dialog/message";
 import {normalizeDocumentTitle} from "../../editor/rename";
 import {createdDocumentID, documentCreateRequest} from "../../util/documentCreate";
@@ -183,14 +184,27 @@ export const openBatchCreateSubDocDialog = async (protyle: IProtyle) => {
         mode.disabled = inputElement.disabled = cancelButton.disabled = confirmButton.disabled = true;
         dates.inert = true;
         let current = 0;
-        const create = (parent: string, name: string) => {
+        const pages = new Map<string, Map<string, string>>();
+        const create = async (parent: string, name: string) => {
             statusElement.textContent = lang.batchCreateSubDocProgress
                 .replace("${x}", String(++current))
                 .replace("${y}", String(plan.count));
-            return fetchSyncPost("/api/filetree/createDocByParent", {
+            const response = await fetchSyncPost("/api/filetree/createDocByParent", {
                 ...documentCreateRequest(notebookId, parent, Lute.NewNodeID(), name),
                 listDocTree: true,
             });
+            const id = createdDocumentID(response.data);
+            if (id) {
+                if (!pages.has(parent)) pages.set(parent, new Map());
+                pages.get(parent).set(id, name);
+            }
+            return response;
+        };
+        const writePages = async () => {
+            for (const [parent, children] of pages) {
+                await appendPageBlocks(parent, children);
+            }
+            pages.clear();
         };
         try {
             for (const group of plan.groups) {
@@ -208,12 +222,14 @@ export const openBatchCreateSubDocDialog = async (protyle: IProtyle) => {
                     throw new Error(result.failure.name + "： " + result.failure.message);
                 }
             }
+            await writePages();
             creating = false;
             dialog.destroy();
             showMessage(lang.batchCreateSubDocResult
                 .replace("${x}", String(plan.count))
                 .replace("${y}", String(plan.skipped)), 6000, "info");
         } catch (error) {
+            await writePages();
             showMessage(escapeHtml(error instanceof Error ? error.message : lang.confirmActionFailed), 8000, "error");
             try {
                 children = await list(path);

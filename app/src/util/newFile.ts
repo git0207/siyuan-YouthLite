@@ -4,6 +4,7 @@ import {hasClosestBlock} from "../protyle/util/hasClosest";
 import {Files} from "../layout/dock/Files";
 import {Editor} from "../editor";
 import {openFileById} from "../editor/util";
+import {appendPageBlocks} from "../protyle/header/pageReference";
 import {getActiveTab, getDockByType} from "../layout/tabUtil";
 /// #endif
 import {fetchPost, fetchSyncPost} from "./fetch";
@@ -226,7 +227,14 @@ function runNewDoc(request: NewDocRequest, placement: "configured" | "child" = "
         purpose: "document", title: request.name, placement,
     }, {
         sortTargetID: request.sortTargetID, sortPosition: request.sortPosition, listDocTree: request.listDocTree,
-        onCreated: (id, title) => openCreatedDoc(request.app, id, request.onCreated, title),
+        onCreated: (id, title) => {
+            /// #if !MOBILE
+            if (placement === "child" && request.currentPath?.endsWith(".sy")) {
+                void appendPageBlocks(request.currentPath, new Map([[id, title]]));
+            }
+            /// #endif
+            openCreatedDoc(request.app, id, request.onCreated, title);
+        },
     });
 }
 

@@ -2,6 +2,29 @@ import type {IDocTreeRange} from "../../layout/dock/docTree/types";
 
 type Child = Pick<IFile, "id" | "specTooNew">;
 
+export const standaloneChildID = (children: ReadonlySet<string>, ref: DOMStringMap, paragraph: string, label: string) => {
+    if (ref.type === "block-ref" && ref.subtype === "d" && children.has(ref.id) &&
+        paragraph.replace(/\u200b/g, "").trim() === label.replace(/\u200b/g, "").trim()) {
+        return ref.id;
+    }
+};
+
+// 第十版没有保存转换标识，用直属关系和独占段落的动态引用识别页面。
+export const pageBlocks = (editor: HTMLElement, children: ReadonlySet<string>) => {
+    const pages = new Map<string, HTMLElement>();
+    for (const ref of editor.querySelectorAll<HTMLElement>('span[data-type="block-ref"][data-subtype="d"]')) {
+        const content = ref.parentElement;
+        const block = content.parentElement;
+        if (block?.dataset.type !== "NodeParagraph" || content !== block.firstElementChild ||
+            content.querySelector(":scope > :not(wbr):not([data-type=block-ref])") ||
+            content.querySelectorAll(":scope > [data-type=block-ref]").length !== 1 ||
+            block.closest(".protyle-wysiwyg__embed, [data-type=NodeBlockQueryEmbed]")) continue;
+        const id = standaloneChildID(children, ref.dataset, content.textContent, ref.textContent);
+        if (id && !pages.has(id)) pages.set(id, block);
+    }
+    return pages;
+};
+
 export const childSelection = (files: Child[], previous: Set<string>, start: number, end: number, toggle: boolean) => {
     const result = toggle ? new Set(previous) : new Set<string>();
     for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {

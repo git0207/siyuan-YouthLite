@@ -1,6 +1,16 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, standaloneChildID} from "./childDocs";
+
+it("only recognizes a standalone dynamic reference to a direct child, including version 10 links", () => {
+    const children = new Set(["child"]);
+    const ref = {id: "child", subtype: "d", type: "block-ref"};
+    assert.equal(standaloneChildID(children, ref, "\u200b1111", "1111"), "child");
+    assert.equal(standaloneChildID(children, ref, "see 1111", "1111"), undefined);
+    assert.equal(standaloneChildID(children, {...ref, id: "sibling"}, "1111", "1111"), undefined);
+    assert.equal(standaloneChildID(children, {...ref, subtype: "s"}, "1111", "1111"), undefined);
+    assert.equal(standaloneChildID(children, {...ref, type: "a"}, "1111", "1111"), undefined);
+});
 
 it("selects ranges in either direction, skips disabled rows and toggles independent items", () => {
     const rows = [{id: "a"}, {id: "b", specTooNew: true}, {id: "c"}, {id: "d"}];

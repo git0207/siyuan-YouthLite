@@ -1,6 +1,7 @@
 import {deleteChildDocs} from "../../editor/deleteFile";
 import {toggleMenu} from "../../menus/menuToggle";
 import {childSelection} from "./childDocs";
+import {appendPageBlocks} from "./pageReference";
 
 export const bindChildSelection = (list: HTMLElement, rows: HTMLButtonElement[], files: Pick<IFile, "id" | "specTooNew">[],
                                    notebook: string, path: string, parent: string, open: (id: string) => void) => {
@@ -82,6 +83,16 @@ export const bindChildSelection = (list: HTMLElement, rows: HTMLButtonElement[],
                 target: handle,
                 toggle: false,
                 build: menu => {
+                    if (!window.siyuan.config.readonly) {
+                        menu.addItem({label: lang.insertToCurrentDoc, icon: "iconFileText", click: async () => {
+                            if (!current() || window.siyuan.config.readonly) return;
+                            const pages = new Map<string, string>();
+                            files.forEach((file, index) => {
+                                if (selected.has(file.id)) pages.set(file.id, rows[index].title);
+                            });
+                            await appendPageBlocks(path, pages);
+                        }});
+                    }
                     menu.addItem({label: lang.selectAll, icon: "iconSelectAll", accelerator: "Ctrl+A", click: selectAll});
                     if (!window.siyuan.config.readonly) {
                         menu.addItem({label: lang.delete, icon: "iconTrashcan", accelerator: "Del", click: deleteSelected});
