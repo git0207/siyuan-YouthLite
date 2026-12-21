@@ -1,6 +1,14 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, standaloneChildID} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, pageOrderPaths, standaloneChildID} from "./childDocs";
+
+it("orders only page slots, keeping unlinked siblings and ignoring duplicates and foreign references", () => {
+    const files = ["a", "legacy", "b", "c"].map(id => ({id, path: "/parent/" + id + ".sy"}));
+    assert.deepEqual(pageOrderPaths(files, ["c", "other", "a", "a", "b"]),
+        ["/parent/c.sy", "/parent/legacy.sy", "/parent/a.sy", "/parent/b.sy"]);
+    assert.deepEqual(pageOrderPaths(files, ["a", "b", "c"]), []);
+    assert.deepEqual(pageOrderPaths(files, ["c"]), []);
+});
 
 it("deletes only marked page blocks, once per child, never on cut or replacement", () => {
     const ids = ["a", null, "b", "a"];

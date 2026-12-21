@@ -28,6 +28,16 @@ export const pageBlocks = (editor: ParentNode, children: ReadonlySet<string>) =>
     return pages;
 };
 
+// 只交换已有正文占位的子文档，未插入正文的旧页面保留原目录位置。
+export const pageOrderPaths = (files: {id: string, path: string}[], order: Iterable<string>) => {
+    const paths = new Map(files.map(file => [file.id, file.path]));
+    const pages = new Set(Array.from(order).filter(id => paths.has(id)));
+    const ids = [...pages];
+    let index = 0;
+    const sorted = files.map(file => pages.has(file.id) ? paths.get(ids[index++]) : file.path);
+    return sorted.some((path, i) => path !== files[i].path) ? sorted : [];
+};
+
 export const childSelection = (files: Child[], previous: Set<string>, start: number, end: number, toggle: boolean) => {
     const result = toggle ? new Set(previous) : new Set<string>();
     for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {

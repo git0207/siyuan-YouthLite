@@ -1,7 +1,7 @@
 import {showMessage} from "../../dialog/message";
 import {documentParentID} from "../../util/documentCreate";
 import {fetchSyncPost} from "../../util/fetch";
-import {childDeletePaths, pageBlocks} from "./childDocs";
+import {childDeletePaths, pageBlocks, pageOrderPaths} from "./childDocs";
 import {appendPageBlocks} from "./pageReference";
 
 type PageMove = {fromNotebook: string, fromPath: string, toNotebook: string, toPath: string, newPath: string};
@@ -68,6 +68,26 @@ const syncMove = async (move: PageMove) => {
 };
 
 let pending = Promise.resolve();
+
+export const syncPageOrder = (protyle: IProtyle) => {
+    const {notebookId: notebook, path, block: {rootID}} = protyle;
+    if (window.siyuan.config.readonly || !path?.endsWith(`/${rootID}.sy`)) return;
+    pending = pending.then(async () => {
+        const list = await fetchSyncPost("/api/filetree/listDocsByPath", {notebook, path, maxListCount: 0, showHidden: true});
+        if (list.code !== 0 || !list.data.files?.length) return;
+        const files = list.data.files;
+        // 编辑器可能只渲染一段正文，按事务落盘后的完整文档确定顺序。
+        const pages = await readPages(rootID, new Set(files.map(file => file.id)), notebook);
+        const paths = pageOrderPaths(files, pages.keys());
+        if (!paths.length) return;
+        const result = await fetchSyncPost("/api/filetree/changeSort", {notebook, paths});
+        if (result.code !== 0) return;
+        const customSort = 6;
+        if (list.data.effectiveSortMode !== customSort) {
+            await fetchSyncPost("/api/filetree/setDocSortMode", {id: rootID, sortMode: customSort});
+        }
+    }).catch(error => { failed(error); });
+};
 
 export const syncPageMoves = (event: IWebSocketData) => {
     // 只处理最终批次。每个后代的 moveDoc 通知并不表示它换了直属父级。
