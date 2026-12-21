@@ -73,11 +73,37 @@ export const initDesktopHost = async () => {
     /// #endif
 };
 
+/// #if !BROWSER
+// 每个工作空间只初始化一次，之后沿用用户在「文档」和「编辑器」设置中的选择。
+const initPageNavigation = async () => {
+    const key = "youth-lite-page-navigation";
+    const {config, storage, isPublish} = window.siyuan;
+    if (storage[key] || config.readonly || isPublish || getHostCapabilities().remoteKernel) return;
+    try {
+        if (!config.editor.globalBreadcrumb) {
+            const result = await fetchSyncPost("/api/setting/patch", {editor: {globalBreadcrumb: true}});
+            if (result.code !== 0) return;
+            config.editor.globalBreadcrumb = true;
+        }
+        const options = {alwaysSelectOpenedFile: true, openFilesUseCurrentTab: true};
+        if (!config.fileTree.alwaysSelectOpenedFile || !config.fileTree.openFilesUseCurrentTab) {
+            const result = await fetchSyncPost("/api/setting/patch", {fileTree: options});
+            if (result.code !== 0) return;
+            Object.assign(config.fileTree, options);
+        }
+        await setStorageVal(key, true);
+    } catch (error) {
+        console.error("initialize page navigation failed", error);
+    }
+};
+/// #endif
+
 export const onGetConfig = async (isStart: boolean, app: App) => {
     correctHotkey(app);
     applyPlatformClasses();
     /// #if !BROWSER
     await initDesktopHost();
+    await initPageNavigation();
     webFrame.setZoomFactor(window.siyuan.storage[Constants.LOCAL_ZOOM]);
     const position = Constants.SIZE_ZOOM.find((item) => item.zoom === window.siyuan.storage[Constants.LOCAL_ZOOM]).position;
     ipcRenderer.send(Constants.SIYUAN_CMD, {

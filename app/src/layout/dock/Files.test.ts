@@ -16,6 +16,7 @@ const compiled = transpileModule(`class Adapter {${methods.join("\n")}} exports.
 }).outputText;
 
 interface IAdapter {
+    restoringTree?: Promise<void>;
     docTree: Partial<DocTreeController>;
     parentDocClick: {cancel: () => void};
     getOpenPaths: () => void;
@@ -32,6 +33,32 @@ const createAdapter = (globals: Record<string, unknown> = {}) => {
     runInNewContext(compiled, {...globals, exports});
     return new exports.Adapter();
 };
+
+test("startup waits for expansion before revealing the latest active editor and respects manual navigation", async () => {
+    const adapter = createAdapter();
+    const calls: string[] = [];
+    let interaction = 0;
+    adapter.docTree = {
+        get interactionVersion() { return interaction; },
+        locate: async (_, id) => { calls.push(id); return undefined; },
+        findItem: () => undefined,
+    };
+    let finish: () => void;
+    adapter.restoringTree = new Promise<void>(resolve => finish = resolve);
+    const reveal = (id: string) => adapter.selectItem("box", "/" + id + ".sy", undefined, false, true, true);
+    const first = reveal("old");
+    const last = reveal("current");
+    assert.deepEqual(calls, []);
+    finish();
+    await Promise.all([first, last]);
+    assert.deepEqual(calls, ["current"]);
+    adapter.restoringTree = new Promise<void>(resolve => finish = resolve);
+    const stale = reveal("stale");
+    interaction++;
+    finish();
+    await stale;
+    assert.deepEqual(calls, ["current"]);
+});
 
 test("document drops use move and sort notifications without a duplicate full-tree reload", async () => {
     for (const asChild of [true, false]) {

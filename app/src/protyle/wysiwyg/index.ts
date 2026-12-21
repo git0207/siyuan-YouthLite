@@ -5200,7 +5200,8 @@ export class WYSIWYG {
                         } else if (aElement) {
                             blockElement = hasClosestBlock(aElement);
                         }
-                        if (blockElement) {
+                        // 子页面跳转沿用当前文档记录，避免后退时再次停在同页的链接位置。
+                        if (blockElement && !blockElement.hasAttribute("data-child-page")) {
                             pushBack(protyle, getEditorRange(this.element), blockElement);
                         }
                     }

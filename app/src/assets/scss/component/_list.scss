@@ -32,6 +32,23 @@
   }
 }
 
+.sy__file .file-tree__row {
+  --file-tree-indent: 14px;
+
+  &.b3-list-item--focus:not(.dragover) {
+    background-color: var(--b3-theme-primary-lightest);
+    box-shadow: inset 2px 0 var(--b3-theme-primary);
+  }
+
+  &:hover > .b3-list-item__toggle--hl {
+    color: var(--b3-theme-on-background);
+  }
+
+  .b3-list-item__arrow {
+    transition-duration: .15s;
+  }
+}
+
 // 源版本高于当前客户端支持的文档只能占位显示，避免被当作可编辑文档。
 .file-tree__row--spec-too-new .b3-list-item__text {
   color: var(--b3-theme-on-surface-light);

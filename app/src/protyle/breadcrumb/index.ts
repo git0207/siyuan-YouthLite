@@ -414,7 +414,8 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
         /// #if MOBILE
         openMobileFileById(protyle.app, id, [Constants.CB_GET_HL], undefined, protyle.notebookId);
         /// #else
-        openFileById({app: protyle.app, id, notebookId: protyle.notebookId, action: [Constants.CB_GET_HL]});
+        openFileById({app: protyle.app, id, notebookId: protyle.notebookId,
+            action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
         /// #endif
     }
 

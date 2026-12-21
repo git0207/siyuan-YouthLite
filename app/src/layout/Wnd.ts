@@ -678,11 +678,11 @@ export class Wnd {
         let isInitActive = false;
         // 显示相邻页签会改变源页签的高度，并触发浏览器原生滚动锚定。
         // 在改变任何页签可见性前保存离开页签的阅读位置。
-        if (isPhablet()) {
+        if (isPhablet() || window.siyuan.config.fileTree.restoreDocPosition) {
             this.children.forEach(item => {
                 if (target !== item.headElement && item.model instanceof Editor &&
                     !item.panelElement.classList.contains("fn__none")) {
-                    saveTabPosition(item.model.editor.protyle);
+                    if (isPhablet()) saveTabPosition(item.model.editor.protyle);
                     saveBackScroll(item.model.editor.protyle);
                 }
             });
@@ -812,8 +812,8 @@ export class Wnd {
                 }
             }
             if (!keepCursor) {
-                if (isPhablet() && item.model instanceof Editor && !item.panelElement.classList.contains("fn__none")) {
-                    saveTabPosition(item.model.editor.protyle);
+                if (item.model instanceof Editor && !item.panelElement.classList.contains("fn__none")) {
+                    if (isPhablet()) saveTabPosition(item.model.editor.protyle);
                     saveBackScroll(item.model.editor.protyle);
                 }
                 item.headElement?.classList.remove("item--focus");

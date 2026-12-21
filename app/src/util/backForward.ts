@@ -36,7 +36,7 @@ const focusHistoryBlock = (block: HTMLElement, position: {start: number, end: nu
 };
 
 export const saveBackScroll = (protyle?: IProtyle) => {
-    if (!isPhablet()) {
+    if (!isPhablet() && !window.siyuan.config.fileTree.restoreDocPosition) {
         return;
     }
     const stack = previousIsBack ? forwardStack[forwardStack.length - 1] :
@@ -55,7 +55,7 @@ export const saveBackScroll = (protyle?: IProtyle) => {
 
 const focusStack = async (app: App, stack: IBackStack) => {
     hideElements(["gutter", "toolbar", "hint", "util", "dialog"], stack.protyle);
-    const readingPosition = isPhablet() ? readingPositions.get(stack) : undefined;
+    const readingPosition = readingPositions.get(stack);
     let blockElement: HTMLElement;
     if (!document.contains(stack.protyle.element)) {
         const response = await fetchSyncPost("/api/block/checkBlockExist", {id: stack.protyle.block.rootID});

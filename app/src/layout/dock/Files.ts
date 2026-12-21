@@ -62,6 +62,8 @@ export class Files extends Model {
     public docTree: DocTreeController;
     private scrollElement: HTMLElement;
     private saveStateTimeout: number;
+    private restoringTree: Promise<void>;
+    private pendingReveal: object;
     private selectionProgress = createDocTreeSelectionProgress();
     private dragSelection: {version: number, items: IDocTreeItem[], key: string};
     private cancelDrag: (event?: DragEvent) => void;
@@ -1107,7 +1109,10 @@ export class Files extends Model {
             this.closeElement.style.height = hasOpen ? "30px" : "40%";
             this.closeElement.querySelector("svg").classList.toggle("b3-list-item__arrow--open", !hasOpen);
             this.closeElement.lastElementChild.classList.toggle("fn__none", hasOpen);
-            void restoreDocTreeState(this.docTree);
+            const restoring = this.restoringTree = restoreDocTreeState(this.docTree);
+            void restoring.finally(() => {
+                if (this.restoringTree === restoring) this.restoringTree = undefined;
+            });
         }
     }
 
@@ -1174,6 +1179,13 @@ export class Files extends Model {
                             setStorage = true, isSetCurrent = true, ignoreUnavailable = false): Promise<HTMLElement> {
         const id = filePath === "/" ? notebookId : filePath.split("/").filter(Boolean).pop()?.replace(/\.sy$/, "");
         if (!id) { return; }
+        // 启动时自动定位会取消尚未完成的展开恢复。主动点击仍应立即响应。
+        if (ignoreUnavailable && this.restoringTree) {
+            const request = this.pendingReveal = {};
+            const before = this.docTree.interactionVersion;
+            await this.restoringTree;
+            if (this.disposed || this.pendingReveal !== request || this.docTree.interactionVersion !== before) return;
+        }
         const pending = this.docTree.locate(notebookId, id, {select: isSetCurrent, scroll: isSetCurrent, ignoreUnavailable});
         const interaction = this.docTree.interactionVersion;
         await pending;
