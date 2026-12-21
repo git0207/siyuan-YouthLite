@@ -62,7 +62,7 @@ export class Title {
         const request = ++this.childRequest;
         if (!this.childList) {
             this.childList = document.createElement("div");
-            this.childList.className = "protyle-children b3-list b3-list--background fn__none";
+            this.childList.className = "protyle-children fn__none";
             this.element.after(this.childList);
         }
         const list = this.childList;
