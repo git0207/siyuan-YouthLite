@@ -22,6 +22,9 @@ import {
     isInEmbedBlock
 } from "./hasClosest";
 import {Constants} from "../../constants";
+/// #if !MOBILE
+import {movePageDocuments} from "../header/pageMove";
+/// #endif
 import {paste} from "./paste";
 import {
     cancelSB,
@@ -1939,6 +1942,14 @@ export const dropEvent = (protyle: IProtyle, editorElement: HTMLElement) => {
                         }
                     }
                 } else if (sourceElements.length > 0) {
+                    /// #if !MOBILE
+                    if (!isCopyDrag && !isSameDragEditor(protyle.wysiwyg.element, sourceElements[0]) &&
+                        sourceElements.some(item => item.hasAttribute("data-child-page")) &&
+                        !await movePageDocuments(sourceElements, protyle.block.rootID)) {
+                        dragoverElement = undefined;
+                        return;
+                    }
+                    /// #endif
                     if (targetElement.classList.contains("tab-item-content")) {
                         await dragSame(protyle, sourceElements, targetElement, false, isCopyDrag);
                         dragoverElement = undefined;

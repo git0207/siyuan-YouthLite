@@ -2,6 +2,7 @@ import {describe, it} from "node:test";
 import * as assert from "node:assert/strict";
 import {
     BLOCK_DRAGOVER_SELECTOR,
+    draggedPageIDs,
     getAVRowDropTarget,
     getBlockDragInsertPosition,
     getBlockDragoverTarget,
@@ -23,6 +24,17 @@ import {
 } from "./dragDocument";
 
 describe("lightweight editor block dragging", () => {
+    it("accepts only live page blocks for tree drops, without converting text or mixed selections", () => {
+        const editor = {querySelectorAll: () => [
+            {dataset: {nodeId: "a", childPage: "day1"}},
+            {dataset: {nodeId: "b", childPage: "day2"}},
+        ]} as unknown as HTMLElement;
+        assert.deepEqual(draggedPageIDs(editor, "b,a"), ["day2", "day1"]);
+        assert.deepEqual(draggedPageIDs(editor, "a,text"), []);
+        assert.deepEqual(draggedPageIDs(editor, ""), []);
+        assert.deepEqual(draggedPageIDs(undefined, "a"), []);
+    });
+
     const editor = {closest: (): Element => null} as unknown as Element;
     const otherEditor = {closest: (): Element => null} as unknown as Element;
     const fragment = {closest: (selector: string) =>

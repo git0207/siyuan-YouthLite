@@ -41,7 +41,7 @@ import {ipcRenderer} from "electron";
 import {hideTooltip, showTooltip} from "../../dialog/tooltip";
 import {selectOpenTab} from "./util";
 import {hideDragTip, setDragTipGhost, showDragTip} from "../../protyle/util/dragTip";
-import {parseBlockDragData} from "../../protyle/util/dragDocument";
+import {draggedPageIDs, parseBlockDragData} from "../../protyle/util/dragDocument";
 import {
     getRelativeReorderRequest,
     IDocumentTabDragData,
@@ -652,6 +652,8 @@ export class Files extends Model {
             /// #endif
         };
         this.element.addEventListener("dragend", event => this.cancelDrag(event));
+        const pageDrag = (type: string) => type.startsWith(Constants.SIYUAN_DROP_GUTTER + "nodeparagraph") ?
+            draggedPageIDs(window.siyuan.dragElement, type.split(Constants.ZWSP)[2]) : [];
         this.element.addEventListener("dragover", (event: DragEvent & { target: HTMLElement }) => {
             const isDocumentTab = event.dataTransfer.types.includes(Constants.SIYUAN_DROP_DOCUMENT_TAB);
             let gutterType = "";
@@ -673,9 +675,10 @@ export class Files extends Model {
                 event.preventDefault();
                 return;
             }
+            const pages = pageDrag(gutterType);
             // 标题/列表项等块标源拖到文档树的提示在下方 rAF 回调中根据高亮类判定
             // 其余无法转换的块标源（如段落）不显示提示
-            if (gutterType) {
+            if (gutterType && !pages.length) {
                 const gutterTypes = gutterType.replace(Constants.SIYUAN_DROP_GUTTER, "").split(Constants.ZWSP);
                 if (!["nodelistitem", "nodeheading"].includes(gutterTypes[0])) {
                     hideDragTip();
@@ -697,6 +700,20 @@ export class Files extends Model {
                     return;
                 }
                 const targetType = liElement.getAttribute("data-type");
+                if (pages.length) {
+                    dragOverLastObj.element?.classList.remove("dragover", "dragover__bottom", "dragover__top");
+                    dragOverLastObj.element = null;
+                    const id = liElement.dataset.nodeId;
+                    if (event.ctrlKey || pages.includes(id) || !id) {
+                        hideDragTip();
+                        return;
+                    }
+                    liElement.classList.add("dragover");
+                    dragOverLastObj.element = liElement;
+                    showDragTip(window.siyuan.dragTitle || "", window.siyuan.languages.dragTipMoveChild,
+                        event.clientX, event.clientY, liElement.querySelector(".b3-list-item__text")?.textContent || "");
+                    return;
+                }
                 const targetChanged = dragOverLastObj.element !== liElement;
                 if (targetChanged) {
                     dragOverLastObj.element?.classList.remove("dragover", "dragover__bottom", "dragover__top");
@@ -882,7 +899,15 @@ export class Files extends Model {
             // 块标拖拽
             if (gutterType) {
                 const gutterTypes = gutterType.replace(Constants.SIYUAN_DROP_GUTTER, "").split(Constants.ZWSP);
-                if (["nodelistitem", "nodeheading"].includes(gutterTypes[0])) {
+                const pages = pageDrag(gutterType);
+                if (pages.length) {
+                    event.preventDefault();
+                    const source = parseBlockDragData(event.dataTransfer.getData(gutterType));
+                    if (!event.ctrlKey && source.rootID !== targetItem.id && !pages.includes(targetItem.id) &&
+                        isMoveTargetAllowed([source.notebookID], toURL)) {
+                        await fetchSyncPost("/api/filetree/moveDocsByID", {fromIDs: pages, toID: targetItem.id});
+                    }
+                } else if (["nodelistitem", "nodeheading"].includes(gutterTypes[0])) {
                     const sourceNotebookId = getDocTreeItem(window.siyuan.dragElement)?.notebookId ||
                         parseBlockDragData(event.dataTransfer.getData(gutterType)).notebookID;
                     if (!isMoveTargetAllowed([sourceNotebookId], toURL)) {

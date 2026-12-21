@@ -10,6 +10,9 @@ import {getIconByType} from "../../editor/getIcon";
 import {isDisabledFeature, updateHotkeyTip} from "../util/compatibility";
 import {blockRender} from "../render/blockRender";
 import {Constants} from "../../constants";
+/// #if !MOBILE
+import {movePageDocuments} from "../header/pageMove";
+/// #endif
 import {searchRef} from "./searchRef";
 import {processRender} from "../util/processCode";
 import {highlightRender} from "../render/highlightRender";
@@ -978,6 +981,10 @@ export const hintMoveBlock = async (pathString: string, sourceElements: Element[
     if (protyle.block.rootID === parentID) {
         return;
     }
+    /// #if !MOBILE
+    if (sourceElements.some(item => item.hasAttribute("data-child-page")) &&
+        !await movePageDocuments(sourceElements, parentID)) return;
+    /// #endif
     const doOperations: IOperation[] = [];
     const selectionModeElement = getBlockSelectionModeElement(protyle.wysiwyg.element);
     const sourceParents = new Map<Element, number | undefined>();

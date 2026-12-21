@@ -1,3 +1,11 @@
+export const draggedPageIDs = (editor: HTMLElement | undefined, ids: string) => {
+    if (!editor || !ids) return [];
+    const pages = new Map(Array.from(editor.querySelectorAll<HTMLElement>("[data-child-page]"),
+        page => [page.dataset.nodeId, page.dataset.childPage]));
+    const children = ids.split(",").map(id => pages.get(id));
+    return children.every(Boolean) ? children : [];
+};
+
 export const isSameDragEditor = (targetEditor: Pick<Element, "contains">, sourceElement: Element) => {
     return targetEditor.contains(sourceElement);
 };

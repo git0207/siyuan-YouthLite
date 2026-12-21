@@ -1,4 +1,5 @@
 import {Constants} from "./constants";
+import {syncPageMoves} from "./protyle/header/pageMove";
 import {registerColorPickerWindow} from "./colorPicker/panel";
 import {registerDatePickerWindow} from "./datePicker/panel";
 import {refreshSettingConfig} from "./config/setting/sync";
@@ -204,6 +205,9 @@ export class App {
                             data.data.keys.forEach((k: string) => {
                                 delete window.siyuan.storage[k];
                             });
+                            break;
+                        case "moveDocs":
+                            syncPageMoves(data);
                             break;
                         case "rename":
                             getAllTabs().forEach((tab) => {

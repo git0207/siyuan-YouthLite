@@ -9,6 +9,7 @@ import {getDocTreeDeleteItems} from "../menus/navigationSelection";
 import {getDocTreeItem} from "../layout/dock/docTree/rowData";
 /// #if !MOBILE
 import {childDeletePaths} from "../protyle/header/childDocs";
+import {removePageLinks} from "../protyle/header/pageMove";
 import {showMessage} from "../dialog/message";
 
 export const deleteChildDocs = async (notebook: string, path: string, parent: string, selected?: ReadonlySet<string>,
@@ -55,11 +56,18 @@ ${hasRef ? getBlockRefWarningHTML() : ""}`,
                 return;
             }
             const result = await fetchSyncPost("/api/filetree/removeDocs", {paths});
+            if (result.code === 0 && !stillCurrent) void removePageLinks(paths);
             resolve(result.code === 0);
         },
     }));
 };
 /// #endif
+
+const afterDocRemoval = (paths: string[]) => (response: IWebSocketData) => {
+    /// #if !MOBILE
+    if (response.code === 0) void removePageLinks(paths);
+    /// #endif
+};
 
 export const deleteFile = async (notebookId: string, pathString: string) => {
     const hasRef = await checkBlockRef({
@@ -73,7 +81,7 @@ export const deleteFile = async (notebookId: string, pathString: string) => {
         fetchPost("/api/filetree/removeDoc", {
             notebook: notebookId,
             path: pathString
-        });
+        }, afterDocRemoval([pathString]));
         return;
     }
     const docInfoParam: BlockQueryRequestInput = {
@@ -105,7 +113,7 @@ export const deleteFile = async (notebookId: string, pathString: string) => {
             fetchPost("/api/filetree/removeDoc", {
                 notebook: notebookId,
                 path: pathString
-            });
+            }, afterDocRemoval([pathString]));
         },
         isDelete: true,
     });
@@ -233,7 +241,7 @@ export const deleteDocTreeItems = async (selected: readonly {
                 title: window.siyuan.languages.deleteOpConfirm,
                 text: tip,
                 confirm: async () => {
-                    await fetchPost("/api/filetree/removeDocs", {paths});
+                    await fetchPost("/api/filetree/removeDocs", {paths}, afterDocRemoval(paths));
                     for (const notebook of notebookIds) {
                         await fetchPost("/api/notebook/removeNotebook", {notebook});
                     }
@@ -259,9 +267,7 @@ export const deleteDocTreeItems = async (selected: readonly {
             title: window.siyuan.languages.deleteOpConfirm,
             text: tip,
             confirm: () => {
-                fetchPost("/api/filetree/removeDocs", {
-                    paths
-                });
+                fetchPost("/api/filetree/removeDocs", {paths}, afterDocRemoval(paths));
             },
             isDelete: true,
         });

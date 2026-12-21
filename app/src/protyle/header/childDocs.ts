@@ -13,7 +13,7 @@ export const standaloneChildID = (children: ReadonlySet<string>, ref: DOMStringM
 };
 
 // 第十版没有保存转换标识，用直属关系和独占段落的动态引用识别页面。
-export const pageBlocks = (editor: HTMLElement, children: ReadonlySet<string>) => {
+export const pageBlocks = (editor: ParentNode, children: ReadonlySet<string>) => {
     const pages = new Map<string, HTMLElement>();
     for (const ref of editor.querySelectorAll<HTMLElement>('span[data-type="block-ref"][data-subtype="d"]')) {
         const content = ref.parentElement;
