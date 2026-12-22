@@ -44,6 +44,7 @@ func outsideWorkspace(path string) error {
 func init() {
 	lan := &cobra.Command{Use: "lan", Short: "Local network repository for Windows", SilenceUsage: true}
 	var store, listen, pair string
+	var decisions []string
 	host := &cobra.Command{Use: "serve", Short: "Serve a dedicated HTTPS repository", Args: cobra.NoArgs,
 		PersistentPreRunE: func(*cobra.Command, []string) error {
 			if dryRun || workspacePath != "" || !filepath.IsAbs(store) {
@@ -88,12 +89,15 @@ func init() {
 			if id != "" {
 				return fmt.Errorf("encrypted notebook %s is not supported", id)
 			}
-			result, err := model.SyncLANWorkspace(pair)
+			result, err := model.SyncLANWorkspace(pair, decisions)
 			if err != nil {
 				return err
 			}
 			if err = json.NewEncoder(cmd.OutOrStdout()).Encode(result); err != nil {
 				return err
+			}
+			if len(result.Blocked) > 0 {
+				return fmt.Errorf("database conflict: sync paused, %d ledger(s) need a decision; compare base.json, local.json and remote.json, then pass --resolve local:<ticket> or --resolve remote:<ticket> for each", len(result.Blocked))
 			}
 			if len(result.Conflicts) > 0 {
 				cmd.PrintErrln("Conflict: check the workspace history before continuing.")
@@ -101,6 +105,7 @@ func init() {
 			return nil
 		}}
 	syncCmd.Flags().StringVar(&pair, "pair", "", "private pairing file from LAN server")
+	syncCmd.Flags().StringArrayVar(&decisions, "resolve", nil, "choose local:<ticket> or remote:<ticket> for each conflicted ledger (repeatable)")
 	lan.AddCommand(host, syncCmd)
 	rootCmd.AddCommand(lan)
 }

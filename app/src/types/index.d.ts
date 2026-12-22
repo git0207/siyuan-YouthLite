@@ -234,6 +234,10 @@ interface Window {
         sendNotification(channel: string, title: string, body: string, delayInSeconds: number): number
         cancelNotification(id: number): void
         logInputEvent?(details: string): void
+        lanPairStatus?(): string
+        lanImportPair?(content: string): string
+        lanSyncWorkspace?(decisionsJson: string): string
+        lanReadRecovery?(ticket: string): string
     };
     JSHarmony: {
         openMarkdownEditor?(): void
