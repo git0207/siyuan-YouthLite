@@ -10,16 +10,44 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/88250/lute"
 	"github.com/88250/lute/parse"
 	"github.com/siyuan-note/siyuan/kernel/filesys"
+	"github.com/siyuan-note/siyuan/kernel/task"
 	"github.com/siyuan-note/siyuan/kernel/treenode"
 	"github.com/siyuan-note/siyuan/kernel/util"
 )
+
+func TestEmptyIndexQueuesSkipScheduledFlushes(t *testing.T) {
+	// 其他数据库测试会留下全局任务，单独启动测试进程确保初始队列为空。
+	if os.Getenv("SIYUAN_TEST_IDLE_INDEX") != "1" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestEmptyIndexQueuesSkipScheduledFlushes$", "-test.timeout=20s")
+		cmd.Env = append(os.Environ(), "SIYUAN_TEST_IDLE_INDEX=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return
+	}
+	FlushTxJob()
+	FlushHistoryTxJob()
+	FlushAssetContentTxJob()
+	done := make(chan struct{})
+	task.AppendTask("checkIdleIndexQueues", func() { close(done) })
+	// 调度器只取已超过延迟的任务，创建与执行不能位于同一个时钟刻度。
+	time.Sleep(time.Millisecond)
+	task.ExecTaskJob()
+	select {
+	case <-done:
+	default:
+		t.Fatal("empty index queues delayed the next task")
+	}
+}
 
 func TestIndexQueueRenameRecovery(t *testing.T) {
 	prepareIndexQueueTest(t)

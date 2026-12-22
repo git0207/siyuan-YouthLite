@@ -86,7 +86,7 @@ type KernelBootContext = {
     showErrorWindow: (...args: unknown[]) => number;
     exitApp: () => void;
     childProcess: {
-        spawn: (file: string, args: string[]) => {pid: number; on: (event: string, callback: () => void) => void};
+        spawn: (file: string, args: string[], options: {env?: NodeJS.ProcessEnv}) => {pid: number; on: (event: string, callback: () => void) => void};
         execFile: (file: string, args: string[], options: {timeout?: number}, callback: (error: unknown,
             stdout: string) => void) => void;
     };
@@ -208,8 +208,8 @@ const setup = (t: any, progress, options: {
         requestKernelExit: port => events.push(["exit-kernel", port]),
         showErrorWindow: (...args) => { events.push(["error-window", args[1]]); return 1; },
         exitApp: () => events.push("exit-app"),
-        childProcess: {spawn: (_file, args) => {
-            events.push(["spawn-args", Array.from(args)]);
+        childProcess: {spawn: (_file, args, options) => {
+            events.push(["spawn-args", Array.from(args), options.env]);
             return {pid: 123 + spawns++, on: (event, callback) => {
                 assert.equal(event, "close");
                 closeKernels.set(String(args[args.indexOf("--port") + 1]), callback);
@@ -778,7 +778,7 @@ test("boot progress recovers from certificate and network changes without exitin
         const fixture = setup(t, request => request === 1 ? new Error("net::ERR_" + error) : 100);
         assert.equal(await fixture.run(), 6806);
         assert.equal(fixture.requests(), 2);
-        assert.deepEqual(fixture.waits, [500, 200]);
+        assert.deepEqual(fixture.waits, [500, 0]);
         assert.equal(exits(fixture).length, 0);
         assert.equal(fixture.window.destroyed, false);
     }
@@ -841,10 +841,21 @@ test("boot times out after progress stops even when the kernel keeps responding"
     assert.ok(fixture.events.some(event => Array.isArray(event) && event[1] === "Boot timeout"));
 });
 
+test("Windows kernel defaults to a smaller heap and respects the caller's GC policy", async (t) => {
+    for (const [platform, override, expected] of [["win32", undefined, "60"], ["win32", "off", "off"], ["linux", undefined, undefined]]) {
+        const fixture = setup(t, () => 100, {platform});
+        if (override) fixture.context.process.env.GOGC = override;
+        assert.equal(await fixture.run(), 6806);
+        const env = fixture.events.find(event => Array.isArray(event) && event[0] === "spawn-args")[2];
+        assert.equal(env?.GOGC, expected);
+        assert.equal(fixture.context.process.env.GOGC, override);
+    }
+});
+
 test("ordinary progress polling still waits for completion", async (t) => {
     const fixture = setup(t, request => request === 1 ? 50 : 100);
     assert.equal(await fixture.run(), 6806);
-    assert.deepEqual(fixture.waits, [100, 200]);
+    assert.deepEqual(fixture.waits, [100, 0]);
     assert.equal(exits(fixture).length, 0);
 });
 
@@ -895,7 +906,7 @@ test("a late successful response cannot complete a canceled startup", async (t) 
     assert.equal(exits(fixture).length, 1);
 });
 
-test("kernel exit while finishing the startup animation does not open the main window", async (t) => {
+test("kernel exit during the final event loop turn does not open the main window", async (t) => {
     const fixture = setup(t, () => 100, {onSleep: (ms, state) => state.closeKernel(0)});
     assert.equal(await fixture.run(), undefined);
     assert.equal(exits(fixture).length, 0);

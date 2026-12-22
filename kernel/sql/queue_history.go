@@ -36,7 +36,12 @@ type historyDBQueueOperation struct {
 }
 
 func FlushHistoryTxJob() {
-	task.AppendTask(task.HistoryDatabaseIndexCommit, FlushHistoryQueue)
+	historyDBQueueLock.Lock()
+	pending := len(historyOperationQueue) > 0
+	historyDBQueueLock.Unlock()
+	if pending {
+		task.AppendTask(task.HistoryDatabaseIndexCommit, FlushHistoryQueue)
+	}
 }
 
 func FlushHistoryQueue() {

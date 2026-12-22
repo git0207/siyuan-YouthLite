@@ -33,7 +33,12 @@ type assetContentDBQueueOperation struct {
 }
 
 func FlushAssetContentTxJob() {
-	task.AppendTask(task.AssetContentDatabaseIndexCommit, FlushAssetContentQueue)
+	assetContentDBQueueLock.Lock()
+	pending := len(assetContentOperationQueue) > 0
+	assetContentDBQueueLock.Unlock()
+	if pending {
+		task.AppendTask(task.AssetContentDatabaseIndexCommit, FlushAssetContentQueue)
+	}
 }
 
 func FlushAssetContentQueue() error {

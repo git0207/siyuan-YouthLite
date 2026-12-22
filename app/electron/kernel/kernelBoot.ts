@@ -2,7 +2,7 @@
 // 本机请求（localKernelRequest）、启动预算（kernelBootBudget）与启动诊断（kernelDiagnostics）各自独立，
 // 本文件只保留编排；内建依赖与协作者按组注入，入口只传会变化的部分。
 import {
-    BOOT_ANIMATION_SETTLE_MS, BOOT_PROGRESS_TIMEOUT_MS, LOCK_RETRY_DEADLINE_MS, PROGRESS_FAILURE_LIMIT,
+    BOOT_PROGRESS_TIMEOUT_MS, LOCK_RETRY_DEADLINE_MS, PROGRESS_FAILURE_LIMIT,
     PROGRESS_POLL_INTERVAL_MS, PROGRESS_RETRY_INTERVAL_MS, VERSION_RETRY_INTERVAL_MS,
     bootProgressTimedOut, canRetryProgress, exhaustedVersionAttempts, isLocalKernelRequestTimeout, lockRetryExpired,
 } from "./kernelBootBudget";
@@ -148,7 +148,7 @@ type KernelBootSeams = {
     // 只驱动内核进程：spawn 的返回值仅用于 pid 与退出事件，因此收窄到这两项。
     childProcess?: {
         execFile: typeof nodeChildProcess.execFile;
-        spawn: (command: string, args: string[], options: {detached: boolean; stdio: "ignore"}) =>
+        spawn: (command: string, args: string[], options: {detached: boolean; stdio: "ignore"; env?: NodeJS.ProcessEnv}) =>
             import("node:child_process").ChildProcess;
     };
     /** 计时与等待：虚拟时间测试整体替换。 */
@@ -306,6 +306,8 @@ const createKernelBoot = ({
         const {startup, kernelPort} = attempt;
         const spawnStartedAt = now();
         const kernelProcess = childProcess.spawn(attempt.kernelPath, cmds, {
+            // 只为本地 Windows 内核降低堆增长目标，不覆盖已有的回收策略。
+            env: process.platform === "win32" ? {...process.env, GOGC: process.env.GOGC ?? "60"} : undefined,
             detached: false, // 内核进程随主进程退出，不以游离模式运行 https://github.com/siyuan-note/siyuan/issues/6336
             stdio: "ignore",
         });
@@ -433,8 +435,8 @@ const createKernelBoot = ({
                 progressFailures = 0;
                 const {progress, details} = progressData.data;
                 if (progress >= 100) {
-                    // 内核完成后等待动画快进收尾再进入主窗口。
-                    await sleep(BOOT_ANIMATION_SETTLE_MS);
+                    // 让出一轮事件循环处理待决退出和取消事件，无需等待启动动画。
+                    await sleep(0);
                     attempt.settle(bootCanceled(attempt) ? false : kernelPort);
                     return;
                 }

@@ -30,6 +30,8 @@ func LogWebSocketError(session *melody.Session, channel string, err error) {
 	id, _ := session.Get("id")
 	typ, _ := session.Get("type")
 	if errors.Is(err, melody.ErrMessageBufferFull) {
+		// 队列满时空闲通知也可能丢失，下次状态检查重新发送。
+		session.Set("backgroundTaskIdle", false)
 		logging.LogWarnf("websocket message dropped [channel=%q, app=%v, id=%v, type=%v]: %s", channel, app, id, typ, err)
 		return
 	}
@@ -395,7 +397,17 @@ func PushStatusBar(msg string) {
 }
 
 func PushBackgroundTask(data map[string]any) {
-	BroadcastByType("main", "backgroundtask", 0, "", data)
+	tasks, ok := data["tasks"].([]map[string]any)
+	idle := ok && len(tasks) == 0
+	payload := broadcastPayload("backgroundtask", 0, "", data)
+	for _, session := range SessionsByType("main") {
+		// 新连接和任务结束时仍需清空状态栏，仅跳过同一连接连续的空列表。
+		if previous, _ := session.Get("backgroundTaskIdle"); idle && previous == true {
+			continue
+		}
+		session.Set("backgroundTaskIdle", idle)
+		session.Write(payload())
+	}
 }
 
 func PushReloadFiletree() {

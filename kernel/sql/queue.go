@@ -180,7 +180,12 @@ func FlushTxJob() {
 		task.AppendAsyncTaskWithDelay(task.DatabaseIndexCommit, 0, FlushQueue)
 		return
 	}
-	task.AppendTask(task.DatabaseIndexCommit, FlushQueue)
+	dbQueueLock.Lock()
+	pending := len(operationQueue) > 0
+	dbQueueLock.Unlock()
+	if pending {
+		task.AppendTask(task.DatabaseIndexCommit, FlushQueue)
+	}
 }
 
 func WaitFlushTx() {

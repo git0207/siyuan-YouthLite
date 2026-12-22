@@ -13,6 +13,10 @@ const applyStartupSwitches = (remote = false): void => {
     commandLine.appendSwitch("auto-detect", "false");
     if (!remote) {
         commandLine.appendSwitch("no-proxy-server");
+        // 本地 Windows 渲染进程优先控制堆占用，保留用户指定的 V8 参数。
+        if (process.platform === "win32" && !commandLine.hasSwitch("js-flags")) {
+            commandLine.appendSwitch("js-flags", "--optimize-for-size");
+        }
     }
     // 同源窗口共享渲染进程，按来源隔离以保留不同端口工作空间之间的进程隔离。
     commandLine.appendSwitch("process-per-site");

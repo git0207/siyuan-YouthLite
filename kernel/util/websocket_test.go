@@ -5,20 +5,75 @@
 package util
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/olahol/melody"
 	"github.com/siyuan-note/eventbus"
 	"github.com/siyuan-note/logging"
 )
+
+func TestBackgroundTaskIdleUpdates(t *testing.T) {
+	server := melody.New()
+	ready := make(chan struct{}, 1)
+	server.HandleConnect(func(s *melody.Session) {
+		AddPushChan(s)
+		ready <- struct{}{}
+	})
+	server.HandleDisconnect(RemovePushChan)
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = server.HandleRequest(w, r)
+	}))
+	defer httpServer.Close()
+	defer server.Close()
+
+	connect := func(id string) *websocket.Conn {
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(httpServer.URL, "http")+"/ws?app=tasks&type=main&id="+id, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		select {
+		case <-ready:
+		case <-time.After(3 * time.Second):
+			t.Fatal("missing session")
+		}
+		return conn
+	}
+	check := func(conn *websocket.Conn, want string) {
+		t.Helper()
+		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		var event struct {
+			Data struct{ Tasks json.RawMessage }
+		}
+		if err := conn.ReadJSON(&event); err != nil || string(event.Data.Tasks) != want {
+			t.Fatalf("tasks=%s want=%s err=%v", event.Data.Tasks, want, err)
+		}
+	}
+	idle := map[string]any{"tasks": []map[string]any{}}
+	busy := map[string]any{"tasks": []map[string]any{{"action": "index"}}}
+	first := connect("one")
+	PushBackgroundTask(idle)
+	second := connect("two")
+	PushBackgroundTask(idle)
+	PushBackgroundTask(busy)
+	PushBackgroundTask(idle)
+	for _, conn := range []*websocket.Conn{first, second} {
+		check(conn, "[]")
+		check(conn, `[{"action":"index"}]`)
+		check(conn, "[]")
+	}
+}
 
 func TestPushChanReconnectPreservesCurrentSession(t *testing.T) {
 	for _, auth := range []bool{false, true} {

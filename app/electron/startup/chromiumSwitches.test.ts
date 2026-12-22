@@ -50,6 +50,14 @@ const startup = (t: any, args = [], {packaged = true, remote = false} = {}) => {
     return {commandLine, context};
 };
 
+test("local Windows startup favors a smaller heap without replacing explicit V8 flags", (t) => {
+    const defaults = startup(t).commandLine;
+    assert.equal(defaults.getSwitchValue("js-flags"), process.platform === "win32" ? "--optimize-for-size" : "");
+    const custom = startup(t, ["--js-flags=--trace-gc"]).commandLine;
+    assert.equal(custom.getSwitchValue("js-flags"), "--trace-gc");
+    assert.equal(startup(t, [], {remote: true}).commandLine.hasSwitch("js-flags"), false);
+});
+
 test("default startup retains HTTP/2 and certificate verification caching", (t) => {
     const {commandLine} = startup(t);
     assert.equal(commandLine.hasSwitch("disable-http2"), false);
