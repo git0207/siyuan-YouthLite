@@ -3,6 +3,7 @@
 package lanrepo
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -26,6 +27,108 @@ func ledgerSample(t *testing.T, entries ...string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func editLedger(t *testing.T, raw []byte, edit func(map[string]any)) []byte {
+	t.Helper()
+	var doc map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func setDisplayMetadata(doc map[string]any) {
+	columns := doc["keyValues"].([]any)
+	amountKey := columns[1].(map[string]any)["key"].(map[string]any)
+	amountKey["numberFormat"] = "CNY"
+	view := doc["views"].([]any)[0].(map[string]any)
+	view["name"] = "支出表格"
+	view["calendar"] = map[string]any{"columns": []any{map[string]any{"id": "money", "hidden": false}}}
+}
+
+func TestLocalDisplayMetadataMergesWithRemoteRows(t *testing.T) {
+	base := ledgerSample(t, "a10", "b20")
+	local := editLedger(t, ledgerSample(t, "a11", "b20"), setDisplayMetadata)
+	remote := ledgerSample(t, "a10", "b21", "c18.55")
+	got, conflicts, err := mergeLedger(base, local, remote, "")
+	want := editLedger(t, ledgerSample(t, "a11", "b21", "c18.55"), setDisplayMetadata)
+	if err != nil || len(conflicts) != 0 || string(got) != string(want) {
+		t.Fatalf("local display metadata merge: %s %v %v", got, conflicts, err)
+	}
+	again, _, err := mergeLedger(base, got, remote, "")
+	if err != nil || string(again) != string(got) {
+		t.Fatal("repeated merge changed merged display metadata or rows")
+	}
+}
+
+func TestRemoteDisplayMetadataMergesWithLocalRows(t *testing.T) {
+	base := ledgerSample(t, "a10", "b20")
+	local := ledgerSample(t, "a11", "b20")
+	remote := editLedger(t, ledgerSample(t, "a10", "b21"), setDisplayMetadata)
+	got, conflicts, err := mergeLedger(base, local, remote, "")
+	want := editLedger(t, ledgerSample(t, "a11", "b21"), setDisplayMetadata)
+	if err != nil || len(conflicts) != 0 || string(got) != string(want) {
+		t.Fatalf("remote display metadata merge: %s %v %v", got, conflicts, err)
+	}
+}
+
+func TestSameDisplayMetadataChangeOnBothSides(t *testing.T) {
+	base := ledgerSample(t, "a10", "b20")
+	local := editLedger(t, ledgerSample(t, "a11", "b20"), setDisplayMetadata)
+	remote := editLedger(t, ledgerSample(t, "a10", "b21"), setDisplayMetadata)
+	got, conflicts, err := mergeLedger(base, local, remote, "")
+	want := editLedger(t, ledgerSample(t, "a11", "b21"), setDisplayMetadata)
+	if err != nil || len(conflicts) != 0 || string(got) != string(want) {
+		t.Fatalf("identical display metadata merge: %s %v %v", got, conflicts, err)
+	}
+}
+
+func TestConflictingDisplayMetadataStillRejected(t *testing.T) {
+	base := ledgerSample(t, "a10", "b20")
+	local := editLedger(t, ledgerSample(t, "a11", "b20"), func(doc map[string]any) {
+		setDisplayMetadata(doc)
+	})
+	remote := editLedger(t, ledgerSample(t, "a10", "b21"), func(doc map[string]any) {
+		setDisplayMetadata(doc)
+		doc["keyValues"].([]any)[1].(map[string]any)["key"].(map[string]any)["numberFormat"] = "USD"
+	})
+	got, conflicts, err := mergeLedger(base, local, remote, "")
+	if err == nil || got != nil || len(conflicts) != 0 {
+		t.Fatalf("conflicting display metadata was accepted: %s %v %v", got, conflicts, err)
+	}
+}
+
+func TestChangedLedgerShapeStillRejected(t *testing.T) {
+	base := ledgerSample(t, "a10", "b20")
+	local := editLedger(t, ledgerSample(t, "a11", "b20"), func(doc map[string]any) {
+		setDisplayMetadata(doc)
+		columns := doc["keyValues"].([]any)
+		values := columns[1].(map[string]any)["values"].([]any)
+		extraValues := make([]any, len(values))
+		for i, value := range values {
+			extraValues[i] = map[string]any{
+				"blockID": value.(map[string]any)["blockID"],
+				"number":  map[string]any{"content": json.Number("1")},
+			}
+		}
+		doc["keyValues"] = append(columns, map[string]any{
+			"key":    map[string]any{"id": "extra", "type": "number"},
+			"values": extraValues,
+		})
+	})
+	remote := ledgerSample(t, "a10", "b21")
+	got, conflicts, err := mergeLedger(base, local, remote, "")
+	if err == nil || got != nil || len(conflicts) != 0 {
+		t.Fatalf("changed ledger shape was accepted: %s %v %v", got, conflicts, err)
+	}
 }
 
 func TestIndependentEntries(t *testing.T) {

@@ -18,9 +18,10 @@ type ledger struct {
 }
 
 type ledgerList struct {
-	parent map[string]any
-	key    string
-	ids    []string
+	parent    map[string]any
+	key       string
+	signature string
+	ids       []string
 }
 
 var errLayout = errors.New("incompatible database schema, view layout or row IDs")
@@ -81,7 +82,7 @@ func readLedger(raw []byte) (*ledger, error) {
 }
 
 func (l *ledger) takeList(parent map[string]any, key string) bool {
-	list := ledgerList{parent: parent, key: key}
+	list := ledgerList{parent: parent, key: key, signature: listSignature(parent, key)}
 	values, ok := parent[key].([]any)
 	if !ok && parent[key] != nil {
 		return false
@@ -109,6 +110,35 @@ func (l *ledger) takeList(parent map[string]any, key string) bool {
 	return true
 }
 
+// listSignature 标识一个可合并列表所属的列、视图或分组。保存这些归属的集合和顺序必须一致，
+// 否则行数据的索引无法安全对应。字段显示格式、视图列宽和列显隐等不改变集合的元数据可以独立合并。
+func listSignature(parent map[string]any, key string) string {
+	signature := key
+	if key == "values" {
+		if keyMeta, ok := parent["key"].(map[string]any); ok {
+			if id, ok := keyMeta["id"].(string); ok {
+				return signature + ":" + id
+			}
+		}
+	}
+	if id, ok := parent["id"].(string); ok {
+		signature += ":" + id
+	}
+	return signature
+}
+
+func sameLedgerShape(a, b *ledger) bool {
+	if len(a.lists) != len(b.lists) {
+		return false
+	}
+	for i := range a.lists {
+		if a.lists[i].key != b.lists[i].key || a.lists[i].signature != b.lists[i].signature {
+			return false
+		}
+	}
+	return true
+}
+
 // 两端同改一行时保留整行语义，拒绝把一端的金额与另一端的日期拼成新交易。
 func mergeLedger(base, local, remote []byte, prefer string) ([]byte, []string, error) {
 	b, err := readLedger(base)
@@ -123,7 +153,21 @@ func mergeLedger(base, local, remote []byte, prefer string) ([]byte, []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	if !reflect.DeepEqual(l.doc, b.doc) || !reflect.DeepEqual(r.doc, b.doc) {
+	// 字段格式、视图列显隐等只改元数据、不改列/视图/分组归属的设置，是常见的独立修改，
+	// 不应阻止另一端的行数据合并。只有一端改元数据时采用该端；两端改成同一份时也采用；
+	// 两端改成不同版本时仍拒绝合并，避免丢弃其中一端的设置。
+	owner := l
+	switch {
+	case reflect.DeepEqual(l.doc, r.doc):
+		owner = l
+	case reflect.DeepEqual(l.doc, b.doc):
+		owner = r
+	case reflect.DeepEqual(r.doc, b.doc):
+		owner = l
+	default:
+		return nil, nil, errLayout
+	}
+	if !sameLedgerShape(b, l) || !sameLedgerShape(b, r) {
 		return nil, nil, errLayout
 	}
 	chosen := make(map[string]map[int]any)
@@ -153,13 +197,13 @@ func mergeLedger(base, local, remote []byte, prefer string) ([]byte, []string, e
 	if len(conflicts) > 0 && prefer != "local" && prefer != "remote" {
 		return nil, conflicts, nil
 	}
-	for i, list := range l.lists {
+	for i, list := range owner.lists {
 		// 已有条目两端同时重排时无法推断用户意图。
-		if list.key != "values" && (!sameRelativeOrder(b.lists[i].ids, list.ids) || !sameRelativeOrder(b.lists[i].ids, r.lists[i].ids)) {
+		if list.key != "values" && (!sameRelativeOrder(b.lists[i].ids, l.lists[i].ids) || !sameRelativeOrder(b.lists[i].ids, r.lists[i].ids)) {
 			return nil, nil, errLayout
 		}
 		values := make([]any, 0, len(chosen))
-		for _, ids := range [][]string{list.ids, r.lists[i].ids} {
+		for _, ids := range [][]string{l.lists[i].ids, r.lists[i].ids} {
 			for _, id := range ids {
 				if value := chosen[id][i]; value != nil {
 					values = append(values, value)
@@ -169,7 +213,7 @@ func mergeLedger(base, local, remote []byte, prefer string) ([]byte, []string, e
 		}
 		list.parent[list.key] = values
 	}
-	data, err := json.Marshal(l.doc)
+	data, err := json.Marshal(owner.doc)
 	return data, conflicts, err
 }
 
