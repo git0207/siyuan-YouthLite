@@ -1,20 +1,17 @@
 import type {SettingTabBuilder} from "../setting/builder";
 import {escapeHtml} from "../../util/escape";
-
-type TLANConflict = {Path: string; Backup: string; Ticket: string; Rows: string[]};
-type TLANResult = {
-    Upserts: number;
-    Removes: number;
-    Conflicts?: string[] | null;
-    Uploaded: number;
-    Downloaded: number;
-    Merged?: string[] | null;
-    Blocked?: TLANConflict[] | null;
-    Error?: string;
-};
-type TLedgerColumn = {key?: {type?: string; name?: string}; values?: Array<any>};
-type TLedgerDoc = {keyValues?: TLedgerColumn[]};
-type TLANRecovery = {base?: TLedgerDoc; local?: TLedgerDoc; remote?: TLedgerDoc; Error?: string};
+import {
+    getYouthLanState,
+    importYouthLanPair,
+    readYouthLanRecovery,
+    refreshYouthLanPair,
+    runYouthLanSync,
+    subscribeYouthLan,
+    type TLedgerColumn,
+    type TLANConflict,
+    type TLANRecovery,
+    type TLANState,
+} from "../../sync/youthLanAuto";
 
 const formatCell = (cell: any): string => {
     if (!cell) {
@@ -38,12 +35,9 @@ const formatCell = (cell: any): string => {
     }
 };
 
-const describeConflict = (conflict: TLANConflict): string => {
-    let recovery: TLANRecovery = {};
-    try {
-        recovery = JSON.parse(window.JSAndroid?.lanReadRecovery?.(conflict.Ticket) || "{}");
-    } catch (error) {
-        return "无法读取冲突备份。";
+const describeConflict = (conflict: TLANConflict, recovery?: TLANRecovery): string => {
+    if (!recovery) {
+        return "正在读取冲突备份……";
     }
     if (recovery.Error) {
         return escapeHtml(recovery.Error);
@@ -70,6 +64,18 @@ const describeConflict = (conflict: TLANConflict): string => {
     return lines.join("");
 };
 
+const formatWhen = (when?: number): string => {
+    if (!when) {
+        return "未知时间";
+    }
+    const date = new Date(when);
+    if (Number.isNaN(date.getTime())) {
+        return "未知时间";
+    }
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
 const mountYouthLanSync = (root: HTMLElement) => {
     const block = root.querySelector<HTMLElement>("#youthLanSyncBlock");
     const status = block?.querySelector<HTMLElement>("#youthLanSyncStatus");
@@ -80,90 +86,103 @@ const mountYouthLanSync = (root: HTMLElement) => {
     if (!block || !status || !importButton || !syncButton || !fileInput || !conflictArea) {
         return;
     }
-    const setStatus = (text: string, isError = false) => {
-        status.textContent = text;
-        status.classList.toggle("ft__error", isError);
-    };
-    const bridge = window.JSAndroid;
-    if (!bridge?.lanSyncWorkspace || !bridge.lanImportPair || !bridge.lanPairStatus || !bridge.lanReadRecovery) {
-        setStatus("当前客户端不支持局域网同步。", true);
-        importButton.disabled = true;
-        syncButton.disabled = true;
-        return;
-    }
-    const refreshPair = () => {
-        try {
-            const info = JSON.parse(bridge.lanPairStatus!());
-            setStatus(info.imported ? `已导入配对文件：${info.address || "未知地址"}` : "尚未导入配对文件。");
-        } catch (error) {
-            setStatus("读取配对状态失败。", true);
+
+    let chosen: Record<string, string> = {};
+    const recoveries: Record<string, TLANRecovery> = {};
+    const loadingTickets = new Set<string>();
+    let lastBlockedKey = "";
+    // 手机走 JSAndroid 桥，桌面走本机内核的 HTTP API；旧内核没有对应 API 时由状态文字报告错误。
+    void refreshYouthLanPair();
+
+    const renderConflicts = (state: TLANState) => {
+        const blocked = state.blocked || [];
+        if (!blocked.length) {
+            conflictArea.innerHTML = "";
+            lastBlockedKey = "";
+            return;
         }
-    };
-    refreshPair();
-
-    let busy = false;
-    let blocked: TLANConflict[] = [];
-    const chosen: Record<string, string> = {};
-
-    const renderBlocked = () => {
         conflictArea.innerHTML = blocked.map((conflict, index) => {
             const pick = chosen[conflict.Ticket];
+            const busy = state.running;
             return `<div class="b3-label__text ft__breakword">
                 <div><b>账本冲突 ${index + 1}/${blocked.length}：</b>${escapeHtml(conflict.Path)}</div>
-                ${describeConflict(conflict)}
+                ${describeConflict(conflict, recoveries[conflict.Ticket])}
                 <div class="fn__hr"></div>
-                <button class="b3-button b3-button--outline" data-youth-lan-choice="local" data-youth-lan-index="${index}"${pick ? " disabled" : ""}>采用本机版本</button>
+                <button class="b3-button b3-button--outline" data-youth-lan-choice="local" data-youth-lan-index="${index}"${pick || busy ? " disabled" : ""}>采用本机版本</button>
                 <div class="fn__space"></div>
-                <button class="b3-button b3-button--outline" data-youth-lan-choice="remote" data-youth-lan-index="${index}"${pick ? " disabled" : ""}>采用对端版本</button>
+                <button class="b3-button b3-button--outline" data-youth-lan-choice="remote" data-youth-lan-index="${index}"${pick || busy ? " disabled" : ""}>采用对端版本</button>
                 ${pick ? `<div>已选择：${pick === "local" ? "本机" : "对端"}版本</div>` : ""}
             </div>`;
         }).join("");
     };
 
-    const runSync = async (decisions: string[]) => {
-        if (busy) {
+    const loadRecoveries = async (blocked?: TLANConflict[] | null) => {
+        const tickets = (blocked || []).map((item) => item.Ticket).join(",");
+        if (!tickets || tickets === lastBlockedKey) {
             return;
         }
-        busy = true;
-        syncButton.disabled = true;
-        setStatus(decisions.length ? "正在应用冲突选择并同步……" : "正在同步，请稍候……");
-        await new Promise((resolve) => window.setTimeout(resolve, 60));
-        let result: TLANResult;
-        try {
-            result = JSON.parse(bridge.lanSyncWorkspace!(JSON.stringify(decisions)));
-        } catch (error) {
-            busy = false;
-            syncButton.disabled = false;
-            setStatus("局域网同步调用失败。", true);
-            return;
-        } finally {
-            busy = false;
-            syncButton.disabled = false;
-        }
-        if (result.Error) {
-            setStatus(`同步失败：${result.Error}`, true);
-            return;
-        }
-        if (result.Blocked?.length) {
-            blocked = result.Blocked;
-            for (const key of Object.keys(chosen)) {
-                delete chosen[key];
+        lastBlockedKey = tickets;
+        let changed = false;
+        for (const conflict of blocked || []) {
+            if (loadingTickets.has(conflict.Ticket) || recoveries[conflict.Ticket]) {
+                continue;
             }
-            renderBlocked();
-            setStatus(`发现 ${blocked.length} 个账本冲突，请为每个账本选择采用的版本。`);
+            loadingTickets.add(conflict.Ticket);
+            try {
+                recoveries[conflict.Ticket] = await readYouthLanRecovery(conflict.Ticket);
+            } catch (error) {
+                recoveries[conflict.Ticket] = {Error: "无法读取冲突备份。"};
+            }
+            loadingTickets.delete(conflict.Ticket);
+            changed = true;
+        }
+        if (changed) {
+            render(getYouthLanState());
+        }
+    };
+
+    const statusText = (state: TLANState): {text: string; isError: boolean} => {
+        if (!state.pairChecked) {
+            return {text: "正在检查配对状态……", isError: false};
+        }
+        if (!state.pair?.ok) {
+            return {text: `读取配对状态失败：${state.pair?.error || "未知错误"}`, isError: true};
+        }
+        if (!state.pair.imported) {
+            return {text: "尚未导入配对文件。", isError: false};
+        }
+        if (state.blocked?.length) {
+            return {text: `发现 ${state.blocked.length} 个账本冲突，请为每个账本选择采用的版本。`, isError: false};
+        }
+        if (state.running) {
+            return {text: state.trigger === "auto" ? "正在自动同步……" : "正在同步，请稍候……", isError: false};
+        }
+        if (state.lastError) {
+            return {text: `上次同步失败（${formatWhen(state.lastAttemptAt)}）：${state.lastError}`, isError: true};
+        }
+        if (state.lastSuccessAt) {
+            return {text: `上次同步 ${formatWhen(state.lastSuccessAt)}：${state.lastSummary || "已完成。"}`, isError: false};
+        }
+        return {text: `已导入配对文件：${state.pair.address || "未知地址"}。自动同步已开启。`, isError: false};
+    };
+
+    let unsubscribe = () => {};
+    const render = (state: TLANState) => {
+        if (!block.isConnected) {
+            unsubscribe();
             return;
         }
-        blocked = [];
-        conflictArea.innerHTML = "";
-        const messages = [`同步完成：上传 ${result.Uploaded} 字节，下载 ${result.Downloaded} 字节，接收更新 ${result.Upserts} 项，删除 ${result.Removes} 项。`];
-        if (result.Merged?.length) {
-            messages.push(`已按行合并 ${result.Merged.length} 个账本。`);
-        }
-        if (result.Conflicts?.length) {
-            messages.push(`另有 ${result.Conflicts.length} 项文档或附件冲突，请在数据历史中查看。`);
-        }
-        setStatus(messages.join(""));
+        const info = statusText(state);
+        status.textContent = info.text;
+        status.classList.toggle("ft__error", info.isError);
+        importButton.disabled = state.running;
+        syncButton.disabled = state.running;
+        renderConflicts(state);
+        void loadRecoveries(state.blocked);
     };
+
+    unsubscribe = subscribeYouthLan(render);
+    render(getYouthLanState());
 
     importButton.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
@@ -172,39 +191,43 @@ const mountYouthLanSync = (root: HTMLElement) => {
             return;
         }
         try {
-            const response = JSON.parse(bridge.lanImportPair!(await file.text()));
+            const response = await importYouthLanPair(await file.text());
             if (response.ok) {
-                setStatus(`已导入配对文件：${response.address || "未知地址"}`);
+                const state = getYouthLanState();
+                status.textContent = `已导入配对文件：${state.pair?.address || response.address || "未知地址"}。自动同步已开启。`;
+                status.classList.remove("ft__error");
             } else {
-                setStatus(`导入失败：${response.error || "配对文件无效"}`, true);
+                status.textContent = `导入失败：${response.error || "配对文件无效"}`;
+                status.classList.add("ft__error");
             }
         } catch (error) {
-            setStatus("导入失败：无法读取配对文件。", true);
+            status.textContent = "导入失败：无法读取配对文件。";
+            status.classList.add("ft__error");
         }
         fileInput.value = "";
     });
     syncButton.addEventListener("click", () => {
-        blocked = [];
-        for (const key of Object.keys(chosen)) {
-            delete chosen[key];
-        }
+        chosen = {};
         conflictArea.innerHTML = "";
-        void runSync([]);
+        void runYouthLanSync("manual");
     });
     conflictArea.addEventListener("click", (event) => {
         const target = (event.target as HTMLElement).closest<HTMLElement>("[data-youth-lan-choice]");
-        if (!target || busy) {
+        const state = getYouthLanState();
+        if (!target || state.running) {
             return;
         }
         const index = Number(target.dataset.youthLanIndex);
-        const conflict = blocked[index];
+        const conflict = state.blocked?.[index];
         if (!conflict) {
             return;
         }
         chosen[conflict.Ticket] = target.dataset.youthLanChoice as string;
-        renderBlocked();
-        if (blocked.every((item) => chosen[item.Ticket])) {
-            void runSync(blocked.map((item) => `${chosen[item.Ticket]}:${item.Ticket}`));
+        render(getYouthLanState());
+        if (state.blocked!.every((item) => chosen[item.Ticket])) {
+            const decisions = state.blocked!.map((item) => `${chosen[item.Ticket]}:${item.Ticket}`);
+            chosen = {};
+            void runYouthLanSync("manual", decisions);
         }
     });
 };
@@ -213,12 +236,13 @@ export const registerYouthLanSyncGroup = (tab: SettingTabBuilder) => {
     const group = tab.group("youthLan", "局域网同步（电脑）");
     group.slot({
         key: "youthLanSync",
-        keywords: ["局域网同步", "电脑", "手机", "配对", "账本合并"],
+        keywords: ["局域网同步", "电脑", "手机", "配对", "账本合并", "自动同步"],
         html: () => `<div class="b3-label config-item" id="youthLanSyncBlock">
     <div class="fn__flex">
         <div class="fn__flex-1 fn__flex-center">
             <div class="b3-label__text"><b>局域网同步（电脑 ↔ 手机）</b></div>
             <div class="b3-label__text" id="youthLanSyncStatus">正在检查配对状态……</div>
+            <div class="b3-label__text">自动同步：打开、切回应用、网络恢复时触发；前台每 60 秒检查一次。</div>
             <input class="fn__none" id="youthLanPairInput" type="file" accept=".json,application/json">
         </div>
         <div class="fn__space"></div>

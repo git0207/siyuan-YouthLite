@@ -35,7 +35,7 @@ function Read-SyncResult {
     return ($line | ConvertFrom-Json)
 }
 
-Write-Host '思源笔记 21  局域网同步'
+Write-Host '思源笔记 24  局域网同步'
 Write-Host '1  启动本机同步服务'
 Write-Host '2  手动同步一个已关闭的测试工作空间'
 Write-Host '3  退出'

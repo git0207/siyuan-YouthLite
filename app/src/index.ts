@@ -46,6 +46,7 @@ import {
 } from "./dialog/processSystem";
 import {progressLoading} from "./dialog/progress";
 import {syncCheckoutProgress} from "./sync/checkoutProgress";
+import {startYouthLanAutoSync} from "./sync/youthLanAuto";
 import {initMessage, showMessage} from "./dialog/message";
 import {getAllModels, getAllTabs} from "./layout/getAll";
 import {getLocalStorage, isChromeBrowser, isInMobileApp, isIOSDevice} from "./protyle/util/compatibility";
@@ -391,6 +392,7 @@ export class App {
                     window.siyuan.isReady = true;
                     mainWs.flushMainMessages();
                     bootSync();
+                    startYouthLanAutoSync();
                     exitAfterSettingsReset();
                     completeStartup();
                 }), reportStartupError);

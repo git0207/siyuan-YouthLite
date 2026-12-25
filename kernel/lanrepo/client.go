@@ -50,23 +50,32 @@ func (t *transport) lease(method string) error {
 	return nil
 }
 
+// ParsePair 校验配对文件，返回其中的监听地址、证书和凭据。
+func ParsePair(raw []byte) (Pair, error) {
+	var p Pair
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return Pair{}, err
+	}
+	if !privateAddress(p.Address) || len(p.Key) != 32 || len(p.Token) < 24 {
+		return Pair{}, errors.New("invalid pairing file")
+	}
+	if _, err := x509.ParseCertificate(p.Certificate); err != nil {
+		return Pair{}, err
+	}
+	return p, nil
+}
+
 // WithStore 固定配对证书，仓库数据密钥只用于客户端，不能作为 HTTP 认证信息发出。
 func WithStore(pairPath, root string, run func(string, []byte, cloud.Cloud) error) (err error) {
 	raw, err := os.ReadFile(pairPath)
 	if err != nil {
 		return err
 	}
-	var p Pair
-	if err = json.Unmarshal(raw, &p); err != nil {
-		return err
-	}
-	if !privateAddress(p.Address) || len(p.Key) != 32 || len(p.Token) < 24 {
-		return errors.New("invalid pairing file")
-	}
-	cert, err := x509.ParseCertificate(p.Certificate)
+	p, err := ParsePair(raw)
 	if err != nil {
 		return err
 	}
+	cert, _ := x509.ParseCertificate(p.Certificate)
 	pool := x509.NewCertPool()
 	pool.AddCert(cert)
 	t := &transport{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: serverName, MinVersion: tls.VersionTLS13},

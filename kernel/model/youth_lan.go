@@ -33,12 +33,9 @@ func SyncLANWorkspace(pair string, decisions []string) (result LANResult, err er
 	return syncLANWorkspace(pair, decisions)
 }
 
-// SyncLANWorkspaceInProcess 在已经打开的移动端内核内执行一次手动局域网同步。
-// 手机端不能取得独占进程锁，与内核其他同步共用模型层的串行锁。
+// SyncLANWorkspaceInProcess 在已经打开的内核内执行一次局域网同步。
+// 手机和桌面都已在运行内核，不能取得外部进程独占锁，与内核其他同步共用模型层的串行锁。
 func SyncLANWorkspaceInProcess(pair string, decisions []string) (result LANResult, err error) {
-	if !util.IsMobileContainer() {
-		return result, errors.New("in-process LAN sync is only for mobile containers")
-	}
 	lockSync()
 	defer unlockSync()
 	defer logging.Recover()

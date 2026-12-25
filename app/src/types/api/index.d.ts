@@ -3246,6 +3246,12 @@ export type WorkspaceStorageData = { "assetsSize": number; "calculatedAt": numbe
 
 export type WorkspaceStorageEntry = { "name": "data" | "repo" | "history" | "temp" | "conf" | "other"; "size": number; };
 
+export type YouthLanImportPairRequestInput = { "content": string; };
+
+export type YouthLanReadRecoveryRequestInput = { "ticket": string; };
+
+export type YouthLanSyncRequestInput = { "decisionsJson": string; };
+
 export type ZipRequestInput = { "path": string; "zipPath": string; };
 
 export interface APIGETRoutes {
@@ -9776,6 +9782,34 @@ export interface APIPOSTRoutes {
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
         authorization?: readonly ["authenticated","admin"];
+    };
+    "/api/sync/youthLanImportPair": {
+        request: YouthLanImportPairRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    "/api/sync/youthLanPairStatus": {
+        request: EmptyRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    "/api/sync/youthLanReadRecovery": {
+        request: YouthLanReadRecoveryRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    "/api/sync/youthLanSync": {
+        request: YouthLanSyncRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
     };
     "/api/system/addCustomEmoji": {
         request: SystemCustomEmojiRequestInput;
