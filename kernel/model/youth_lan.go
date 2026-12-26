@@ -13,6 +13,7 @@ import (
 	"github.com/siyuan-note/dejavu/cloud"
 	"github.com/siyuan-note/dejavu/entity"
 	"github.com/siyuan-note/logging"
+	"github.com/siyuan-note/siyuan/kernel/backuprepo"
 	"github.com/siyuan-note/siyuan/kernel/lanrepo"
 	"github.com/siyuan-note/siyuan/kernel/util"
 )
@@ -43,6 +44,9 @@ func SyncLANWorkspaceInProcess(pair string, decisions []string) (result LANResul
 }
 
 func syncLANWorkspace(pair string, decisions []string) (result LANResult, err error) {
+	if err = backuprepo.CheckLANAllowed(util.WorkspaceDir); err != nil {
+		return
+	}
 	if Conf.LoadSync().Enabled || Conf.LoadSync().AssetDownloadMode == 1 {
 		return result, errors.New("LAN sync requires cloud sync off and fully downloaded assets")
 	}

@@ -18,7 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/siyuan-note/siyuan/kernel/backuprepo"
 	"github.com/siyuan-note/siyuan/kernel/lanrepo"
+	"github.com/siyuan-note/siyuan/kernel/util"
 )
 
 func desktopTestPair(t *testing.T, address string) string {
@@ -110,5 +112,38 @@ func TestDesktopLANMethodsRejectInvalidInput(t *testing.T) {
 	}
 	if got := LANReadRecoveryDesktop(strings.Repeat("a", 64)); !strings.Contains(got, "read LAN conflict backup failed") {
 		t.Fatalf("unexpected missing recovery result: %s", got)
+	}
+}
+
+func TestDesktopLANBlockedWhenWorkspaceRestoreIsolated(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("LOCALAPPDATA", home)
+	ws := t.TempDir()
+	prevWS := util.WorkspaceDir
+	util.WorkspaceDir = ws
+	t.Cleanup(func() { util.WorkspaceDir = prevWS })
+
+	pair := desktopTestPair(t, "127.0.0.1:19420")
+	if got := LANImportPairDesktop(pair); desktopJSONField(t, got, "ok") != true {
+		t.Fatalf("import pair failed: %s", got)
+	}
+	if err := backuprepo.MarkLANIsolated(ws, backuprepo.LANIsolationState{
+		SourceRepoID:     "repo-test",
+		SourceDeviceID:   "win-a",
+		SourceSnapshotID: "snap-1",
+		SourceIndexID:    strings.Repeat("a", 40),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	status := LANPairStatusDesktop()
+	if desktopJSONField(t, status, "paused") != true || desktopJSONField(t, status, "isolated") != true {
+		t.Fatalf("expected isolated pair status to be paused+isolated: %s", status)
+	}
+	if got := LANSyncWorkspaceDesktop(""); !strings.Contains(got, "云端恢复副本") {
+		t.Fatalf("expected restored workspace sync to be rejected: %s", got)
+	}
+	if got := DesktopLANService("start", "", true); !strings.Contains(got, "云端恢复副本") {
+		t.Fatalf("expected restored workspace host start to be rejected: %s", got)
 	}
 }

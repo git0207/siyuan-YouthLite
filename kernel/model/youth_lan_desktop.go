@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/siyuan-note/logging"
+	"github.com/siyuan-note/siyuan/kernel/backuprepo"
 	"github.com/siyuan-note/siyuan/kernel/lanrepo"
 	"github.com/siyuan-note/siyuan/kernel/util"
 )
@@ -22,8 +23,9 @@ var desktopHostMu sync.Mutex
 var desktopNetworks func() ([]lanrepo.Adapter, error)
 
 // InitDesktopLAN 在开始接收桌面请求前注册服务，首次使用不监听端口。
+// 若当前工作空间来自云端恢复副本且仍处于局域网同步隔离状态，则不自动启动本机服务。
 func InitDesktopLAN() {
-	if desktopNetworks == nil || util.ReadOnly || !util.AttachUI {
+	if desktopNetworks == nil || util.ReadOnly || !util.AttachUI || backuprepo.IsLANIsolated(util.WorkspaceDir) {
 		return
 	}
 	if path, err := desktopLANPairPath(); err == nil {
@@ -34,6 +36,9 @@ func InitDesktopLAN() {
 func DesktopLANService(action, adapter string, auto bool) string {
 	desktopHostMu.Lock()
 	defer desktopHostMu.Unlock()
+	if err := backuprepo.CheckLANAllowed(util.WorkspaceDir); err != nil {
+		return desktopLANJSON(lanrepo.HostStatus{Error: err.Error()})
+	}
 	if desktopHost == nil {
 		return desktopLANJSON(lanrepo.HostStatus{Error: "仅支持 Windows 桌面端"})
 	}
@@ -54,6 +59,7 @@ type desktopLANPairResult struct {
 	OK       bool   `json:"ok"`
 	Imported bool   `json:"imported"`
 	Paused   bool   `json:"paused,omitempty"`
+	Isolated bool   `json:"isolated,omitempty"`
 	Address  string `json:"address,omitempty"`
 	Error    string `json:"error,omitempty"`
 }
@@ -90,7 +96,8 @@ func LANPairStatusDesktop() string {
 		logging.LogErrorf("desktop LAN invalid pair file [%s]: %s", path, err)
 		return desktopLANJSON(desktopLANPairResult{OK: false, Error: "配对文件无效"})
 	}
-	return desktopLANJSON(desktopLANPairResult{OK: true, Imported: true, Address: pair.Address, Paused: desktopHost != nil && desktopHost.Paused(pair)})
+	isolated := backuprepo.IsLANIsolated(util.WorkspaceDir)
+	return desktopLANJSON(desktopLANPairResult{OK: true, Imported: true, Address: pair.Address, Paused: isolated || (desktopHost != nil && desktopHost.Paused(pair)), Isolated: isolated})
 }
 
 // LANImportPairDesktop 校验并原子替换桌面端默认配对文件。用户也可以继续通过手动工具使用它的路径。
