@@ -107,6 +107,7 @@ require github.com/88250/lute v1.7.9-0.20261206105227-2001e0d93614
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
+	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/dlclark/regexp2/v2 v2.6.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect

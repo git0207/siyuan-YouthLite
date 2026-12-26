@@ -24,6 +24,8 @@ const (
 var (
 	ErrNotFound           = errors.New("backup object not found")
 	ErrAlreadyExists      = errors.New("backup object already exists")
+	ErrAccessDenied       = errors.New("backup storage access denied")
+	ErrTimeout            = errors.New("backup storage request timed out")
 	ErrInvalidKey         = errors.New("invalid backup object key")
 	ErrInvalidID          = errors.New("invalid backup identifier")
 	ErrInvalidCredentials = errors.New("invalid backup passphrase or recovery key")
