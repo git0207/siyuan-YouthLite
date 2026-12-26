@@ -1,0 +1,64 @@
+// SiYuan - https://github.com/siyuan-note/siyuan
+// Copyright (c) 2020-present, b3log.org
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package api
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/siyuan-note/siyuan/kernel/apicontract"
+	"github.com/siyuan-note/siyuan/kernel/model"
+)
+
+var youthCloudBackupStatus = contractHandler(apicontract.YouthCloudBackupStatus, func(c *gin.Context, request apicontract.EmptyRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupStatusDesktop())
+})
+
+var youthCloudBackupTest = contractHandler(apicontract.YouthCloudBackupTest, func(c *gin.Context, request apicontract.YouthCloudBackupConfigRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupTestConnectionDesktop(model.CloudBackupConfigInput{
+		Region:          request.Region,
+		Endpoint:        request.Endpoint,
+		Bucket:          request.Bucket,
+		AccessKeyID:     request.AccessKeyID,
+		AccessKeySecret: request.AccessKeySecret,
+		KeyPrefix:       request.KeyPrefix,
+		RepoID:          request.RepoID,
+	}))
+})
+
+var youthCloudBackupConfigure = contractHandler(apicontract.YouthCloudBackupConfigure, func(c *gin.Context, request apicontract.YouthCloudBackupConfigRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupConfigureDesktop(model.CloudBackupConfigInput{
+		Region:          request.Region,
+		Endpoint:        request.Endpoint,
+		Bucket:          request.Bucket,
+		AccessKeyID:     request.AccessKeyID,
+		AccessKeySecret: request.AccessKeySecret,
+		KeyPrefix:       request.KeyPrefix,
+		RepoID:          request.RepoID,
+		Passphrase:      request.Passphrase,
+		RecoveryKey:     request.RecoveryKey,
+	}))
+})
+
+var youthCloudBackupStart = contractHandler(apicontract.YouthCloudBackupStart, func(c *gin.Context, request apicontract.YouthCloudBackupStartRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupStartDesktop(request.Memo, request.FullCheck, request.Force))
+})
+
+var youthCloudBackupExportRecovery = contractHandler(apicontract.YouthCloudBackupExportRecovery, func(c *gin.Context, request apicontract.YouthCloudBackupExportRecoveryRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupExportRecoveryKeyDesktop(request.TargetPath))
+})

@@ -3246,6 +3246,12 @@ export type WorkspaceStorageData = { "assetsSize": number; "calculatedAt": numbe
 
 export type WorkspaceStorageEntry = { "name": "data" | "repo" | "history" | "temp" | "conf" | "other"; "size": number; };
 
+export type YouthCloudBackupConfigRequestInput = { "accessKeyId": string; "accessKeySecret": string; "bucket": string; "endpoint": string; "keyPrefix": string; "passphrase": string; "recoveryKey": string; "region": string; "repoID": string; };
+
+export type YouthCloudBackupExportRecoveryRequestInput = { "targetPath": string; };
+
+export type YouthCloudBackupStartRequestInput = { "force": boolean; "fullCheck": boolean; "memo": string; };
+
 export type YouthLanImportPairRequestInput = { "content": string; };
 
 export type YouthLanReadRecoveryRequestInput = { "ticket": string; };
@@ -9784,6 +9790,56 @@ export interface APIPOSTRoutes {
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
         authorization?: readonly ["authenticated","admin"];
+    };
+    /**
+     * 使用本机 DPAPI 保存 OSS 凭据并初始化或解锁云端加密备份仓库。
+     */
+    "/api/sync/youthCloudBackupConfigure": {
+        request: YouthCloudBackupConfigRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 由内核将离线恢复密钥直接写入用户选定的安全路径，不经接口返回密钥。
+     */
+    "/api/sync/youthCloudBackupExportRecovery": {
+        request: YouthCloudBackupExportRecoveryRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 异步启动一次手动增量备份或续传上次未发布的快照。
+     */
+    "/api/sync/youthCloudBackupStart": {
+        request: YouthCloudBackupStartRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 返回本机云端加密备份的配置摘要、实时进度与待续传状态，不含明文密钥。
+     */
+    "/api/sync/youthCloudBackupStatus": {
+        request: EmptyRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 测试阿里云 OSS 连通性与前缀列举权限。
+     */
+    "/api/sync/youthCloudBackupTest": {
+        request: YouthCloudBackupConfigRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
     };
     "/api/sync/youthLanImportPair": {
         request: YouthLanImportPairRequestInput;

@@ -1088,6 +1088,21 @@ var YouthLanPairStatus = define[EmptyRequest, string]("youthLanPairStatus", "/ap
 var YouthLanImportPair = define[YouthLanImportPairRequest, string]("youthLanImportPair", "/api/sync/youthLanImportPair", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var YouthLanSync = define[YouthLanSyncRequest, string]("youthLanSync", "/api/sync/youthLanSync", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var YouthLanReadRecovery = define[YouthLanReadRecoveryRequest, string]("youthLanReadRecovery", "/api/sync/youthLanReadRecovery", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupStatus 返回本机云端加密备份的配置摘要、实时进度与待续传状态，不含明文密钥。
+var YouthCloudBackupStatus = define[EmptyRequest, string]("youthCloudBackupStatus", "/api/sync/youthCloudBackupStatus", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupTest 测试阿里云 OSS 连通性与前缀列举权限。
+var YouthCloudBackupTest = define[YouthCloudBackupConfigRequest, string]("youthCloudBackupTest", "/api/sync/youthCloudBackupTest", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupConfigure 使用本机 DPAPI 保存 OSS 凭据并初始化或解锁云端加密备份仓库。
+var YouthCloudBackupConfigure = define[YouthCloudBackupConfigRequest, string]("youthCloudBackupConfigure", "/api/sync/youthCloudBackupConfigure", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupStart 异步启动一次手动增量备份或续传上次未发布的快照。
+var YouthCloudBackupStart = define[YouthCloudBackupStartRequest, string]("youthCloudBackupStart", "/api/sync/youthCloudBackupStart", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupExportRecovery 由内核将离线恢复密钥直接写入用户选定的安全路径，不经接口返回密钥。
+var YouthCloudBackupExportRecovery = define[YouthCloudBackupExportRecoveryRequest, string]("youthCloudBackupExportRecovery", "/api/sync/youthCloudBackupExportRecovery", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var SetSyncGenerateConflictDoc = define[SyncEnabledRequest, Null]("setSyncGenerateConflictDoc", "/api/sync/setSyncGenerateConflictDoc", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var SetSyncMode = define[SyncModeRequest, Null]("setSyncMode", "/api/sync/setSyncMode", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 

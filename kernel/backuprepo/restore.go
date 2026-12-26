@@ -17,6 +17,7 @@ import (
 
 	"github.com/siyuan-note/dejavu"
 	"github.com/siyuan-note/dejavu/entity"
+	"github.com/siyuan-note/eventbus"
 )
 
 // ListSnapshots 列举并解密云端所有设备的快照清单，按创建时间降序排列。
@@ -321,7 +322,8 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 	if err = tempRepo.PutIndex(&index); err != nil {
 		return nil, err
 	}
-	if _, _, err = tempRepo.Checkout(index.ID, nil); err != nil {
+	silentCtx := map[string]interface{}{eventbus.CtxPushMsg: eventbus.CtxPushMsgToNone}
+	if _, _, err = tempRepo.Checkout(index.ID, silentCtx); err != nil {
 		return nil, err
 	}
 
