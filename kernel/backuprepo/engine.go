@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/siyuan-note/dejavu"
+	"github.com/siyuan-note/eventbus"
 )
 
 // SnapshotManifest 保存在云端 snapshots/<deviceID>/<snapshotID>.json（经 AES-256-GCM 加密封装）。
@@ -76,6 +77,19 @@ type EngineOptions struct {
 	Store        ObjectStore
 }
 
+// BackupProgress 描述备份执行期间的实时阶段与进度，供前端轮询展示。
+type BackupProgress struct {
+	Phase               string `json:"phase"`               // preparing / verifying / uploading / publishing / completed / skipped / failed
+	Done                int    `json:"done"`                // 当前阶段已完成项数
+	Total               int    `json:"total"`               // 当前阶段总项数
+	UploadedFiles       int    `json:"uploadedFiles"`       // 本次已上传文件记录数
+	UploadedChunks      int    `json:"uploadedChunks"`      // 本次已上传数据块数
+	DeduplicatedFiles   int    `json:"deduplicatedFiles"`   // 本次去重跳过文件记录数
+	DeduplicatedChunks  int    `json:"deduplicatedChunks"`  // 本次去重跳过数据块数
+	UploadedBytes       int64  `json:"uploadedBytes"`       // 本次累计上传字节数
+	Message             string `json:"message,omitempty"`   // 中文状态摘要
+}
+
 // BackupOptions 控制单次备份快照创建与上传行为。
 type BackupOptions struct {
 	Memo                       string
@@ -83,6 +97,7 @@ type BackupOptions struct {
 	Force                      bool
 	LastLANSyncAt              int64
 	VerifyExistingCloudObjects bool
+	OnProgress                 func(BackupProgress)
 }
 
 // BackupResult 汇总单次备份执行结果。
@@ -290,7 +305,8 @@ func (e *Engine) PrepareSnapshot(ctx context.Context, opts BackupOptions) (pendi
 	if memo == "" {
 		memo = "[Backup] Incremental snapshot"
 	}
-	index, createdNew, err := repo.IndexWithResultOptions(memo, true, nil, dejavu.IndexOptions{FullCheck: opts.FullCheck})
+	silentCtx := map[string]interface{}{eventbus.CtxPushMsg: eventbus.CtxPushMsgToNone}
+	index, createdNew, err := repo.IndexWithResultOptions(memo, true, silentCtx, dejavu.IndexOptions{FullCheck: opts.FullCheck})
 	if err != nil {
 		if errors.Is(err, dejavu.ErrEmptyIndex) {
 			return nil, false, false, ErrEmptyWorkspace
@@ -360,6 +376,13 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 		return nil, fmt.Errorf("%w: incomplete local index %s", ErrCorruptObject, pending.IndexID)
 	}
 
+	emitProgress := func(p BackupProgress) {
+		if opts.OnProgress != nil {
+			opts.OnProgress(p)
+		}
+	}
+	emitProgress(BackupProgress{Phase: "verifying", Done: 0, Total: len(index.Files), Message: "正在校验本地快照分块完整性……"})
+
 	// 1. 严格本地完整性预检：上传任何数据或发布清单前，核验每个 File 对象和 Chunk 对象的加密与内容哈希。
 	seenFile := make(map[string]bool, len(index.Files))
 	fileIDs := make([]string, 0, len(index.Files))
@@ -367,7 +390,7 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 	chunkIDs := make([]string, 0, len(index.Files))
 	chunkSizes := make(map[string]int64)
 
-	for _, fileID := range index.Files {
+	for i, fileID := range index.Files {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -409,6 +432,7 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 		if sumChunkSize != fileObj.Size {
 			return nil, fmt.Errorf("%w: file %s (%s) chunk size sum=%d want=%d", ErrCorruptObject, fileID, fileObj.Path, sumChunkSize, fileObj.Size)
 		}
+		emitProgress(BackupProgress{Phase: "verifying", Done: i + 1, Total: len(index.Files), Message: "正在校验本地快照分块完整性……"})
 	}
 
 	sort.Strings(chunkIDs)
@@ -422,6 +446,10 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 		UniqueChunkCount: len(chunkIDs),
 	}
 
+	totalObjects := len(chunkIDs) + len(fileIDs)
+	processedObjects := 0
+	emitProgress(BackupProgress{Phase: "uploading", Done: 0, Total: totalObjects, Message: "正在增量上传加密对象……"})
+
 	// 2. 先上传缺失的数据块（Chunk），云端已存在则校验后去重跳过。
 	for _, chunkID := range chunkIDs {
 		uploaded, bytesSent, err := e.uploadObjectIfMissing(ctx, chunkID, true, opts.VerifyExistingCloudObjects)
@@ -434,6 +462,18 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 		} else {
 			res.DeduplicatedChunks++
 		}
+		processedObjects++
+		emitProgress(BackupProgress{
+			Phase:              "uploading",
+			Done:               processedObjects,
+			Total:              totalObjects,
+			UploadedFiles:      res.UploadedFiles,
+			UploadedChunks:     res.UploadedChunks,
+			DeduplicatedFiles:  res.DeduplicatedFiles,
+			DeduplicatedChunks: res.DeduplicatedChunks,
+			UploadedBytes:      res.UploadedBytes,
+			Message:            "正在增量上传数据块……",
+		})
 	}
 
 	// 3. 再上传缺失的文件元数据对象（File）。
@@ -448,7 +488,31 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 		} else {
 			res.DeduplicatedFiles++
 		}
+		processedObjects++
+		emitProgress(BackupProgress{
+			Phase:              "uploading",
+			Done:               processedObjects,
+			Total:              totalObjects,
+			UploadedFiles:      res.UploadedFiles,
+			UploadedChunks:     res.UploadedChunks,
+			DeduplicatedFiles:  res.DeduplicatedFiles,
+			DeduplicatedChunks: res.DeduplicatedChunks,
+			UploadedBytes:      res.UploadedBytes,
+			Message:            "正在增量上传文件记录……",
+		})
 	}
+
+	emitProgress(BackupProgress{
+		Phase:              "publishing",
+		Done:               totalObjects,
+		Total:              totalObjects,
+		UploadedFiles:      res.UploadedFiles,
+		UploadedChunks:     res.UploadedChunks,
+		DeduplicatedFiles:  res.DeduplicatedFiles,
+		DeduplicatedChunks: res.DeduplicatedChunks,
+		UploadedBytes:      res.UploadedBytes,
+		Message:            "正在加密并发布快照清单……",
+	})
 
 	// 4. 对本地未加密的 Dejavu Index 进行额外 AES-256-GCM + AAD 认证加密后上传到 indexes/<indexID>。
 	plainIndexBytes, err := json.Marshal(index)
