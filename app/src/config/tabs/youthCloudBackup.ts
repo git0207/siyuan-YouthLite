@@ -5,6 +5,8 @@ import {Constants} from "../../constants";
 /// #endif
 import {fetchSyncPost} from "../../util/fetch";
 import {showMessage} from "../../dialog/message";
+import {confirmDialog} from "../../dialog/confirmDialog";
+import {escapeHtml} from "../../util/escape";
 
 type CloudBackupPublicConfig = {
     region: string;
@@ -28,6 +30,56 @@ type CloudBackupProgress = {
     deduplicatedChunks: number;
     uploadedBytes: number;
     message?: string;
+};
+
+type CloudBackupRestoreProgress = {
+    phase: string;
+    done: number;
+    total: number;
+    downloadedBytes: number;
+    message?: string;
+};
+
+type CloudBackupSnapshotManifest = {
+    version: number;
+    repoID: string;
+    snapshotID: string;
+    indexID: string;
+    deviceID: string;
+    deviceName: string;
+    deviceOS: string;
+    createdAt: number;
+    memo: string;
+    fileCount: number;
+    totalSize: number;
+    uniqueChunkCount: number;
+    uploadedFiles: number;
+    uploadedChunks: number;
+    deduplicatedFiles: number;
+    deduplicatedChunks: number;
+    uploadedBytes: number;
+    lastLANSyncAt?: number;
+};
+
+type CloudBackupRestoreResult = {
+    targetWorkspaceDir: string;
+    manifest?: CloudBackupSnapshotManifest;
+    restoredFiles: number;
+    restoredBytes: number;
+    downloadedObjects: number;
+    downloadedBytes: number;
+    lanIsolated: boolean;
+};
+
+type CloudBackupLANIsolation = {
+    version: number;
+    isolated: boolean;
+    sourceRepoID: string;
+    sourceDeviceID: string;
+    sourceSnapshotID: string;
+    sourceIndexID: string;
+    restoredAt: number;
+    reason: string;
 };
 
 type CloudBackupRunSummary = {
@@ -59,6 +111,7 @@ type CloudBackupStatus = {
     supported: boolean;
     configured: boolean;
     vaultUnlocked: boolean;
+    currentDeviceID?: string;
     config: CloudBackupPublicConfig;
     running: boolean;
     progress: CloudBackupProgress;
@@ -69,9 +122,22 @@ type CloudBackupStatus = {
     lastAttemptAt?: number;
     lastError?: string;
     lastResult?: CloudBackupRunSummary;
+    restoreRunning?: boolean;
+    restoreProgress?: CloudBackupRestoreProgress;
+    lastRestoreAt?: number;
+    lastRestoreError?: string;
+    lastRestoreResult?: CloudBackupRestoreResult;
     lanIsolated?: boolean;
+    lanIsolation?: CloudBackupLANIsolation;
     createdNewVault?: boolean;
     message?: string;
+    error?: string;
+};
+
+type CloudBackupSnapshotsResponse = {
+    ok: boolean;
+    currentDeviceID?: string;
+    snapshots?: CloudBackupSnapshotManifest[];
     error?: string;
 };
 
@@ -88,9 +154,9 @@ const formatBytes = (bytes: number): string => {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 };
 
-const formatWhen = (when?: number): string => {
+const formatWhen = (when?: number, emptyText = "尚未备份"): string => {
     if (!when) {
-        return "尚未备份";
+        return emptyText;
     }
     const d = new Date(when);
     if (Number.isNaN(d.getTime())) {
@@ -100,12 +166,12 @@ const formatWhen = (when?: number): string => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
-const postBackupAPI = async (url: string, data: Record<string, any>): Promise<CloudBackupStatus> => {
+const postJSON = async <T>(url: string, data: Record<string, any>): Promise<T> => {
     const response = await fetchSyncPost(url, data);
     if (!response || response.code !== 0) {
         throw new Error(response?.msg || "云端备份接口调用失败");
     }
-    return JSON.parse(typeof response.data === "string" ? response.data : JSON.stringify(response.data)) as CloudBackupStatus;
+    return JSON.parse(typeof response.data === "string" ? response.data : JSON.stringify(response.data)) as T;
 };
 
 const describeStatus = (st: CloudBackupStatus): {text: string; isError: boolean} => {
@@ -158,13 +224,42 @@ const describeStatus = (st: CloudBackupStatus): {text: string; isError: boolean}
     return {text: "尚未配置阿里云 OSS 云端加密备份。", isError: false};
 };
 
+const describeRestoreStatus = (st: CloudBackupStatus): {text: string; isError: boolean} => {
+    if (st.restoreRunning) {
+        const p: CloudBackupRestoreProgress = st.restoreProgress || {
+            phase: "preflight",
+            done: 0,
+            total: 0,
+            downloadedBytes: 0,
+        };
+        const step = p.total > 0 ? `（${p.done}/${p.total}）` : "";
+        const traffic = p.downloadedBytes > 0 ? ` · 已下载 ${formatBytes(p.downloadedBytes)}` : "";
+        return {text: `正在隔离恢复：${p.message || "处理中……"}${step}${traffic}`, isError: false};
+    }
+    if (st.lastRestoreError) {
+        return {text: `上次恢复失败（${formatWhen(st.lastRestoreAt, "未知时间")}）：${st.lastRestoreError}`, isError: true};
+    }
+    if (st.lastRestoreResult) {
+        const r = st.lastRestoreResult;
+        return {
+            text: `隔离恢复完成（${formatWhen(st.lastRestoreAt, "刚刚")}）：已还原 ${r.restoredFiles} 文件（${formatBytes(r.restoredBytes)}）至 ${r.targetWorkspaceDir}。新工作空间已自动禁止局域网同步，可在「工作空间」中切换打开核对。`,
+            isError: false,
+        };
+    }
+    return {text: "", isError: false};
+};
+
 const mountYouthCloudBackup = (root: HTMLElement) => {
     const block = root.querySelector<HTMLElement>("#youthCloudBackupBlock");
     if (!block) {
         return;
     }
+    const isolationBanner = block.querySelector<HTMLElement>("#youthCloudIsolationBanner");
+    const isolationText = block.querySelector<HTMLElement>("#youthCloudIsolationText");
+    const clearIsolationBtn = block.querySelector<HTMLButtonElement>("#youthCloudClearIsolationBtn");
     const statusEl = block.querySelector<HTMLElement>("#youthCloudBackupStatus");
     const detailEl = block.querySelector<HTMLElement>("#youthCloudBackupDetail");
+    const restoreStatusEl = block.querySelector<HTMLElement>("#youthCloudRestoreStatus");
     const regionInput = block.querySelector<HTMLInputElement>("#youthCloudRegion");
     const endpointInput = block.querySelector<HTMLInputElement>("#youthCloudEndpoint");
     const bucketInput = block.querySelector<HTMLInputElement>("#youthCloudBucket");
@@ -177,14 +272,22 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const saveBtn = block.querySelector<HTMLButtonElement>("#youthCloudSaveBtn");
     const backupBtn = block.querySelector<HTMLButtonElement>("#youthCloudBackupBtn");
     const exportBtn = block.querySelector<HTMLButtonElement>("#youthCloudExportRecoveryBtn");
-    if (!statusEl || !detailEl || !regionInput || !endpointInput || !bucketInput || !akInput || !skInput ||
-        !prefixInput || !repoIDInput || !passInput || !testBtn || !saveBtn || !backupBtn || !exportBtn) {
+    const filterSelect = block.querySelector<HTMLSelectElement>("#youthCloudHistoryFilter");
+    const refreshHistoryBtn = block.querySelector<HTMLButtonElement>("#youthCloudRefreshHistoryBtn");
+    const historyListEl = block.querySelector<HTMLElement>("#youthCloudHistoryList");
+
+    if (!isolationBanner || !isolationText || !clearIsolationBtn || !statusEl || !detailEl || !restoreStatusEl ||
+        !regionInput || !endpointInput || !bucketInput || !akInput || !skInput || !prefixInput || !repoIDInput ||
+        !passInput || !testBtn || !saveBtn || !backupBtn || !exportBtn || !filterSelect || !refreshHistoryBtn || !historyListEl) {
         return;
     }
 
     let formHydrated = false;
     let actionBusy = false;
+    let historyBusy = false;
     let latestState: CloudBackupStatus | null = null;
+    let snapshots: CloudBackupSnapshotManifest[] = [];
+    let historyLoadedOnce = false;
 
     const collectConfigPayload = () => ({
         region: regionInput.value.trim(),
@@ -198,7 +301,72 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         recoveryKey: "",
     });
 
+    const renderHistory = () => {
+        const st = latestState;
+        if (!st?.vaultUnlocked) {
+            historyListEl.innerHTML = "<div class=\"b3-label__text\">解锁云端加密仓库后，可查看各设备的历史快照并选择任意时间点恢复到独立空目录。</div>";
+            return;
+        }
+        if (historyBusy) {
+            historyListEl.innerHTML = "<div class=\"b3-label__text\">正在从云端读取并解密历史快照列表……</div>";
+            return;
+        }
+        if (!snapshots.length) {
+            historyListEl.innerHTML = "<div class=\"b3-label__text\">当前筛选条件下暂无云端历史快照。</div>";
+            return;
+        }
+        const taskBusy = actionBusy || Boolean(st.running) || Boolean(st.restoreRunning);
+        const curDev = st.currentDeviceID || "";
+        historyListEl.innerHTML = snapshots.map((snap, idx) => {
+            const devTag = snap.deviceID === curDev ? " · 当前设备" : "";
+            const osLabel = snap.deviceOS ? snap.deviceOS.toUpperCase() : "UNKNOWN";
+            const lanText = snap.lastLANSyncAt ? formatWhen(snap.lastLANSyncAt, "未记录") : "未记录";
+            const memoLine = snap.memo ? ` · 备注：${escapeHtml(snap.memo)}` : "";
+            return `<div class="b3-label__text ft__breakword">
+                <div class="fn__flex">
+                    <div class="fn__flex-1">
+                        <b>${escapeHtml(formatWhen(snap.createdAt, "未知时间"))}</b>
+                        <span> · ${escapeHtml(snap.deviceName || snap.deviceID)}（${escapeHtml(osLabel)}${escapeHtml(devTag)}）</span>
+                        <div>文件 ${snap.fileCount} 项 · 总量 ${escapeHtml(formatBytes(snap.totalSize))} · 本次上传 ${escapeHtml(formatBytes(snap.uploadedBytes))} · 上次局域网同步：${escapeHtml(lanText)}${memoLine}</div>
+                    </div>
+                    <div class="fn__space"></div>
+                    <button class="b3-button b3-button--outline fn__flex-center" data-cloud-restore-idx="${idx}"${taskBusy ? " disabled" : ""}>恢复到空目录</button>
+                </div>
+            </div>`;
+        }).join("<div class=\"fn__hr\"></div>");
+    };
+
+    const loadHistory = async () => {
+        if (historyBusy || !latestState?.vaultUnlocked) {
+            return;
+        }
+        historyBusy = true;
+        refreshHistoryBtn.disabled = true;
+        renderHistory();
+        try {
+            const resp = await postJSON<CloudBackupSnapshotsResponse>("/api/sync/youthCloudBackupSnapshots", {
+                deviceFilter: filterSelect.value,
+            });
+            if (!resp.ok) {
+                snapshots = [];
+                historyListEl.innerHTML = `<div class="b3-label__text ft__error">${escapeHtml(resp.error || "读取云端历史列表失败")}</div>`;
+                return;
+            }
+            snapshots = resp.snapshots || [];
+            historyLoadedOnce = true;
+        } catch (error) {
+            snapshots = [];
+            historyListEl.innerHTML = `<div class="b3-label__text ft__error">读取云端历史失败：${escapeHtml(error instanceof Error ? error.message : String(error))}</div>`;
+            return;
+        } finally {
+            historyBusy = false;
+            refreshHistoryBtn.disabled = !latestState?.vaultUnlocked;
+        }
+        renderHistory();
+    };
+
     const render = (st: CloudBackupStatus) => {
+        const wasRunning = Boolean(latestState?.running);
         latestState = st;
         if (!formHydrated && st.config) {
             regionInput.value = st.config.region || "";
@@ -212,9 +380,23 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         skInput.placeholder = st.config?.hasCredentials ? "已通过 Windows DPAPI 加密保存，留空保留原值" : "专用 RAM 子账号 AccessKey Secret";
         passInput.placeholder = st.vaultUnlocked ? "仓库已解锁；留空保留当前加密主密钥" : "首次创建请设置高强度恢复密码（切勿遗忘）";
 
+        // 恢复副本隔离提醒横幅
+        const isolated = Boolean(st.lanIsolated);
+        isolationBanner.classList.toggle("fn__none", !isolated);
+        if (isolated) {
+            const iso = st.lanIsolation;
+            const src = iso ? `来源设备 ${iso.sourceDeviceID} · 快照 ${iso.sourceSnapshotID} · 恢复时间 ${formatWhen(iso.restoredAt, "未知")}` : "恢复副本隔离标记已生效";
+            isolationText.textContent = `当前工作空间来自云端恢复副本（${src}），内核已自动禁止局域网自动与手动同步，防止旧版本数据覆盖其他设备。确认笔记与账本核对无误后，可手动解除隔离。`;
+        }
+
         const desc = describeStatus(st);
         statusEl.textContent = desc.text;
         statusEl.classList.toggle("ft__error", desc.isError);
+
+        const restoreDesc = describeRestoreStatus(st);
+        restoreStatusEl.textContent = restoreDesc.text;
+        restoreStatusEl.classList.toggle("ft__error", restoreDesc.isError);
+        restoreStatusEl.classList.toggle("fn__none", !restoreDesc.text);
 
         const metaParts: string[] = [];
         if (st.config?.bucket) {
@@ -228,17 +410,26 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         detailEl.textContent = metaParts.join(" · ") || "凭据采用本机 Windows DPAPI 加密保存，笔记与索引上传前经 AES-256-GCM 客户端加密。";
 
-        const disableActions = actionBusy || st.running || !st.supported;
+        const anyTaskRunning = Boolean(st.running) || Boolean(st.restoreRunning);
+        const disableActions = actionBusy || anyTaskRunning || !st.supported;
         testBtn.disabled = disableActions;
         saveBtn.disabled = disableActions;
         backupBtn.disabled = disableActions || !st.vaultUnlocked;
         exportBtn.disabled = actionBusy || !st.vaultUnlocked;
+        clearIsolationBtn.disabled = actionBusy || !isolated;
+        refreshHistoryBtn.disabled = historyBusy || !st.vaultUnlocked;
+        filterSelect.disabled = historyBusy || !st.vaultUnlocked;
         backupBtn.textContent = st.running ? "正在备份……" : (st.hasPending ? "继续续传备份" : "立即备份");
+
+        renderHistory();
+        if (st.vaultUnlocked && (!historyLoadedOnce || (wasRunning && !st.running && !st.lastError))) {
+            void loadHistory();
+        }
     };
 
     const refreshStatus = async () => {
         try {
-            const st = await postBackupAPI("/api/sync/youthCloudBackupStatus", {});
+            const st = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStatus", {});
             render(st);
         } catch (error) {
             statusEl.textContent = `读取云端备份状态失败：${error instanceof Error ? error.message : String(error)}`;
@@ -255,7 +446,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             render(latestState);
         }
         try {
-            const res = await postBackupAPI("/api/sync/youthCloudBackupTest", collectConfigPayload());
+            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupTest", collectConfigPayload());
             if (!res.ok) {
                 showMessage(res.error || "连接测试失败", 6000, "error");
             } else {
@@ -278,7 +469,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             render(latestState);
         }
         try {
-            const res = await postBackupAPI("/api/sync/youthCloudBackupConfigure", collectConfigPayload());
+            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupConfigure", collectConfigPayload());
             if (!res.ok) {
                 showMessage(res.error || "保存配置失败", 6000, "error");
             } else {
@@ -286,6 +477,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
                 skInput.value = "";
                 passInput.value = "";
                 formHydrated = false;
+                historyLoadedOnce = false;
                 showMessage(res.message || "云端备份配置已保存", res.createdNewVault ? 9000 : 4000);
             }
         } catch (error) {
@@ -302,7 +494,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         actionBusy = true;
         try {
-            const res = await postBackupAPI("/api/sync/youthCloudBackupStart", {
+            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStart", {
                 memo: "Windows 手动增量备份",
                 fullCheck: false,
                 force: false,
@@ -335,7 +527,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         actionBusy = true;
         try {
-            const res = await postBackupAPI("/api/sync/youthCloudBackupExportRecovery", {targetPath: dialog.filePath});
+            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupExportRecovery", {targetPath: dialog.filePath});
             if (!res.ok) {
                 showMessage(res.error || "导出离线恢复密钥失败", 6000, "error");
             } else {
@@ -352,13 +544,103 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         /// #endif
     });
 
+    clearIsolationBtn.addEventListener("click", () => {
+        if (actionBusy) {
+            return;
+        }
+        confirmDialog({
+            title: "解除局域网同步隔离",
+            text: "确认你已核对完当前恢复工作空间中的笔记、图片与账本数据吗？解除隔离后，如果本机仍存在旧的局域网配对文件，应用将允许与手机/电脑重新执行局域网同步。",
+            confirmLabel: "确认解除隔离",
+            confirm: async () => {
+                actionBusy = true;
+                try {
+                    const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupClearIsolation", {confirm: true});
+                    if (!res.ok) {
+                        showMessage(res.error || "解除隔离失败", 6000, "error");
+                        return false;
+                    }
+                    showMessage(res.message || "已解除局域网同步隔离。", 6000);
+                    return true;
+                } catch (error) {
+                    showMessage(`解除隔离失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
+                    return false;
+                } finally {
+                    actionBusy = false;
+                    await refreshStatus();
+                }
+            },
+        });
+    });
+
+    refreshHistoryBtn.addEventListener("click", () => {
+        void loadHistory();
+    });
+
+    filterSelect.addEventListener("change", () => {
+        void loadHistory();
+    });
+
+    historyListEl.addEventListener("click", async (event) => {
+        const btn = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-cloud-restore-idx]");
+        if (!btn || actionBusy || latestState?.running || latestState?.restoreRunning) {
+            return;
+        }
+        const snap = snapshots[Number(btn.dataset.cloudRestoreIdx)];
+        if (!snap) {
+            return;
+        }
+        /// #if !BROWSER
+        const result = await ipcRenderer.invoke(Constants.SIYUAN_GET, {
+            cmd: "showOpenDialog",
+            title: "选择用于隔离恢复的空目录（可先新建文件夹）",
+            properties: ["openDirectory", "createDirectory"],
+        });
+        if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+            return;
+        }
+        const targetDir = result.filePaths[0];
+        confirmDialog({
+            title: "确认隔离恢复历史快照",
+            text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到独立空目录：\n${targetDir}\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止局域网同步。`,
+            confirmLabel: "开始恢复",
+            confirm: async () => {
+                actionBusy = true;
+                try {
+                    const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupRestoreStart", {
+                        deviceID: snap.deviceID,
+                        snapshotID: snap.snapshotID,
+                        targetDir,
+                        passphrase: passInput.value,
+                        recoveryKey: "",
+                    });
+                    if (!res.ok) {
+                        showMessage(res.error || "启动隔离恢复失败", 7000, "error");
+                        return false;
+                    }
+                    render(res);
+                    return true;
+                } catch (error) {
+                    showMessage(`启动恢复失败：${error instanceof Error ? error.message : String(error)}`, 7000, "error");
+                    return false;
+                } finally {
+                    actionBusy = false;
+                    await refreshStatus();
+                }
+            },
+        });
+        /// #else
+        showMessage("请在 Windows 桌面端执行隔离恢复到空目录。", 5000, "error");
+        /// #endif
+    });
+
     void refreshStatus();
     const timer = window.setInterval(() => {
         if (!block.isConnected) {
             window.clearInterval(timer);
             return;
         }
-        if (latestState?.running) {
+        if (latestState?.running || latestState?.restoreRunning) {
             void refreshStatus();
         }
     }, 1000);
@@ -368,13 +650,25 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     const group = tab.group("youthCloudBackup", "云端加密备份（阿里云 OSS）");
     group.slot({
         key: "youthCloudBackup",
-        keywords: ["云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传"],
+        keywords: ["云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传", "历史快照", "恢复", "隔离"],
         html: () => `<div class="b3-label config-item" id="youthCloudBackupBlock">
+    <div class="fn__none" id="youthCloudIsolationBanner">
+        <div class="fn__flex">
+            <div class="fn__flex-1">
+                <b class="ft__error">恢复副本局域网同步隔离中</b>
+                <div class="b3-label__text ft__breakword" id="youthCloudIsolationText"></div>
+            </div>
+            <div class="fn__space"></div>
+            <button class="b3-button b3-button--outline fn__flex-center" id="youthCloudClearIsolationBtn">解除局域网隔离</button>
+        </div>
+        <div class="fn__hr"></div>
+    </div>
     <div class="fn__flex">
         <div class="fn__flex-1">
             <b>云端加密增量备份（阿里云 OSS）</b>
             <div class="b3-label__text ft__breakword" id="youthCloudBackupStatus" role="status">正在读取云端备份状态……</div>
             <div class="b3-label__text ft__breakword" id="youthCloudBackupDetail"></div>
+            <div class="b3-label__text ft__breakword fn__none" id="youthCloudRestoreStatus" role="status"></div>
         </div>
         <div class="fn__space"></div>
         <button class="b3-button fn__flex-center" id="youthCloudBackupBtn" disabled>立即备份</button>
@@ -410,6 +704,22 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
         <button class="b3-button b3-button--outline" id="youthCloudExportRecoveryBtn" disabled>导出离线恢复密钥</button>
     </div>
     <div class="b3-label__text">独立于局域网同步与原生快照运行。请使用最小权限 RAM 子账号；恢复密码与离线恢复密钥同时遗失将无法解密云端备份。</div>
+    <div class="fn__hr"></div>
+    <div class="fn__flex">
+        <b class="fn__flex-1 fn__flex-center">云端备份历史与隔离恢复</b>
+        <select class="b3-select" id="youthCloudHistoryFilter" aria-label="按设备筛选云端备份历史">
+            <option value="all">全部设备</option>
+            <option value="current">当前设备</option>
+            <option value="windows">Windows</option>
+            <option value="android">Android</option>
+        </select>
+        <div class="fn__space"></div>
+        <button class="b3-button b3-button--outline" id="youthCloudRefreshHistoryBtn" disabled>刷新历史</button>
+    </div>
+    <div class="fn__hr"></div>
+    <div id="youthCloudHistoryList">
+        <div class="b3-label__text">解锁云端加密仓库后可查看各设备历史快照。</div>
+    </div>
 </div>`,
         afterMount: mountYouthCloudBackup,
     });

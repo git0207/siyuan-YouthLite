@@ -61,7 +61,29 @@ func resetCloudBackupTestState(t *testing.T) {
 	cloudBackupLastAt = 0
 	cloudBackupLastErr = ""
 	cloudBackupLastRes = nil
+	cloudRestoreRunning = false
+	cloudRestoreProg = backuprepo.RestoreProgress{}
+	cloudRestoreLastAt = 0
+	cloudRestoreLastErr = ""
+	cloudRestoreLastRes = nil
 	cloudBackupMu.Unlock()
+}
+
+func waitDesktopCloudRestoreDone(t *testing.T, timeout time.Duration) CloudBackupStatus {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		var st CloudBackupStatus
+		if err := json.Unmarshal([]byte(CloudBackupStatusDesktop()), &st); err != nil {
+			t.Fatal(err)
+		}
+		if !st.RestoreRunning {
+			return st
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	t.Fatal("desktop cloud restore did not finish in time")
+	return CloudBackupStatus{}
 }
 
 func writeModelTestFile(t *testing.T, root, rel string, data []byte) {
@@ -405,4 +427,339 @@ func TestStep27LiveOSSDesktopBackupMatrix(t *testing.T) {
 	}
 	t.Logf("LIVE_MATRIX_5_DELETE files=%d uploaded_files=%d uploaded_chunks=%d put_count=%d put_bytes=%d",
 		s5.LastResult.FileCount, s5.LastResult.UploadedFiles, s5.LastResult.UploadedChunks, s5.LastResult.RequestStats.PutCount, s5.LastResult.RequestStats.PutBytes)
+}
+
+func TestStep28DesktopHistoryMultiPointRestoreAndIsolationLift(t *testing.T) {
+	if !backuprepo.LocalSecretProtectionSupported() {
+		t.Skip("Windows DPAPI test requires Windows")
+	}
+	resetCloudBackupTestState(t)
+	t.Cleanup(func() { resetCloudBackupTestState(t) })
+
+	localAppData := t.TempDir()
+	t.Setenv("LOCALAPPDATA", localAppData)
+
+	wsFormal := t.TempDir()
+	dataFormal := filepath.Join(wsFormal, "data")
+	prevWS, prevData := util.WorkspaceDir, util.DataDir
+	util.WorkspaceDir, util.DataDir = wsFormal, dataFormal
+	t.Cleanup(func() { util.WorkspaceDir, util.DataDir = prevWS, prevData })
+
+	cloudDir := t.TempDir()
+	simStore, err := backuprepo.NewLocalDirStore(cloudDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prevFactory := cloudBackupStoreFactory
+	prevKDF := cloudBackupKDFParams
+	prevDisk := cloudBackupDiskSpaceFn
+	cloudBackupStoreFactory = func(cfg backuprepo.OSSConfig) (backuprepo.ObjectStore, error) {
+		return simStore, nil
+	}
+	cloudBackupKDFParams = func() backuprepo.KDFParams {
+		return backuprepo.KDFParams{Algorithm: "argon2id", Time: 1, MemoryKiB: 16 * 1024, Threads: 2}
+	}
+	t.Cleanup(func() {
+		cloudBackupStoreFactory = prevFactory
+		cloudBackupKDFParams = prevKDF
+		cloudBackupDiskSpaceFn = prevDisk
+	})
+
+	nb := "20260101000000-nb00028"
+	avPath := "storage/av/20261227000028-av00028.json"
+	docPath := nb + "/20261227000028-diary.sy"
+	writeModelTestFile(t, dataFormal, nb+"/.siyuan/conf.json", []byte(`{"name":"2026历史恢复测试本"}`))
+	writeModelTestFile(t, dataFormal, docPath, []byte(`{"ID":"20261227000028-diary","Type":"NodeDocument","Properties":{"title":"版本1日记"}}`))
+	writeModelTestFile(t, dataFormal, avPath, []byte(`{"id":"20261227000028-av00028","views":["table","calendar","kanban"],"rows":[{"id":"r1","amt":100.5}]}`))
+	writeModelTestFile(t, dataFormal, "assets/pic1.png", makeModelBlob(28, 128*1024))
+
+	cfgRaw := CloudBackupConfigureDesktop(CloudBackupConfigInput{
+		Region:          "cn-chengdu",
+		Endpoint:        "oss-cn-chengdu.aliyuncs.com",
+		Bucket:          "demo-bucket",
+		AccessKeyID:     "dummy-step28-test-ak",
+		AccessKeySecret: "dummy-step28-test-sk",
+		Passphrase:      "Step28RestorePass#2026",
+	})
+	var cfgSt CloudBackupStatus
+	if err := json.Unmarshal([]byte(cfgRaw), &cfgSt); err != nil || !cfgSt.OK || !cfgSt.VaultUnlocked {
+		t.Fatalf("configure failed: %s", cfgRaw)
+	}
+
+	// 时间点 T1：初始版本（账本 1 行 100.5）
+	_ = CloudBackupStartDesktop("T1 初始版本", false, false)
+	stT1 := waitDesktopCloudBackupDone(t, 15*time.Second)
+	if stT1.LastError != "" || stT1.LastResult == nil {
+		t.Fatalf("T1 backup failed: %+v", stT1)
+	}
+	snapT1 := stT1.LastResult.SnapshotID
+
+	// 时间点 T2：修改日记 + 账本新增一行（合计 129.3）+ 新增图片
+	time.Sleep(25 * time.Millisecond)
+	writeModelTestFile(t, dataFormal, docPath, []byte(`{"ID":"20261227000028-diary","Type":"NodeDocument","Properties":{"title":"版本2修订日记"}}`))
+	writeModelTestFile(t, dataFormal, avPath, []byte(`{"id":"20261227000028-av00028","views":["table","calendar","kanban"],"rows":[{"id":"r1","amt":100.5},{"id":"r2","amt":28.8}]}`))
+	writeModelTestFile(t, dataFormal, "assets/pic2.png", makeModelBlob(29, 96*1024))
+	_ = CloudBackupStartDesktop("T2 修订版本", true, false)
+	stT2 := waitDesktopCloudBackupDone(t, 15*time.Second)
+	if stT2.LastError != "" || stT2.LastResult == nil {
+		t.Fatalf("T2 backup failed: %+v", stT2)
+	}
+	snapT2 := stT2.LastResult.SnapshotID
+
+	// 同时写入一条模拟 Android 设备的历史快照，验证设备筛选功能
+	cfgDir, _ := desktopCloudBackupConfigDir()
+	loadedCfg, _ := backuprepo.LoadDesktopConfig(cfgDir)
+	mk, _ := loadedCfg.MasterKeyBytes()
+	wsAndroid := t.TempDir()
+	writeModelTestFile(t, filepath.Join(wsAndroid, "data"), nb+"/20261227000029-android.sy", []byte(`{"ID":"20261227000029-android","Properties":{"title":"手机记录"}}`))
+	androidEng, err := backuprepo.NewEngine(backuprepo.EngineOptions{
+		WorkspaceDir: wsAndroid,
+		RepoID:       cfgSt.Config.RepoID,
+		DeviceID:     "android-p28",
+		DeviceName:   "PixelTest",
+		DeviceOS:     "android",
+		MasterKey:    mk,
+		Store:        simStore,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := androidEng.Backup(context.Background(), backuprepo.BackupOptions{Memo: "手机端测试快照", LastLANSyncAt: 1798290000000}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 验证历史列表与筛选（all / current / android）
+	var listAll, listCurrent, listAndroid CloudBackupSnapshotsResponse
+	if err := json.Unmarshal([]byte(CloudBackupListSnapshotsDesktop("")), &listAll); err != nil || !listAll.OK || len(listAll.Snapshots) != 3 {
+		t.Fatalf("list all snapshots failed: %+v err=%v", listAll, err)
+	}
+	if err := json.Unmarshal([]byte(CloudBackupListSnapshotsDesktop("current")), &listCurrent); err != nil || !listCurrent.OK || len(listCurrent.Snapshots) != 2 {
+		t.Fatalf("list current device snapshots failed: %+v err=%v", listCurrent, err)
+	}
+	if err := json.Unmarshal([]byte(CloudBackupListSnapshotsDesktop("android")), &listAndroid); err != nil || !listAndroid.OK || len(listAndroid.Snapshots) != 1 || listAndroid.Snapshots[0].LastLANSyncAt != 1798290000000 {
+		t.Fatalf("list android snapshots failed: %+v err=%v", listAndroid, err)
+	}
+
+	// 2. 验证禁止恢复到当前正式工作空间或其子目录
+	curDevID, _, _ := currentBackupDeviceInfo()
+	badOverlap := CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{
+		DeviceID:   curDevID,
+		SnapshotID: snapT1,
+		TargetDir:  filepath.Join(wsFormal, "sub-restore"),
+	})
+	if !strings.Contains(badOverlap, "禁止将历史备份恢复到当前工作空间") {
+		t.Fatalf("expected overlapping target to be rejected: %s", badOverlap)
+	}
+
+	// 3. 验证磁盘空间不足时安全失败且原正式工作空间完好无损
+	cloudBackupDiskSpaceFn = func(_ string) (uint64, error) { return 2 * 1024 * 1024, nil }
+	lowDiskDir := filepath.Join(t.TempDir(), "low-disk-target")
+	_ = CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{
+		DeviceID:   curDevID,
+		SnapshotID: snapT2,
+		TargetDir:  lowDiskDir,
+	})
+	stLow := waitDesktopCloudRestoreDone(t, 15*time.Second)
+	cloudBackupDiskSpaceFn = nil
+	if !strings.Contains(stLow.LastRestoreError, "可用空间不足") {
+		t.Fatalf("expected insufficient disk space error, got %+v", stLow)
+	}
+	if _, statErr := os.Stat(lowDiskDir); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("low disk target should not exist: %v", statErr)
+	}
+	if raw, err := os.ReadFile(filepath.Join(dataFormal, filepath.FromSlash(docPath))); err != nil || !strings.Contains(string(raw), "版本2修订日记") {
+		t.Fatalf("formal workspace was damaged after failed restore: %q %v", raw, err)
+	}
+
+	// 4. 清空原工作空间及本地 backup-repo 依赖，分别从 T1 和 T2 恢复到两个独立空目录并逐一核对内容与账本
+	_ = os.RemoveAll(wsFormal)
+	restoreT1Dir := filepath.Join(t.TempDir(), "restore-t1")
+	_ = CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{
+		DeviceID:   curDevID,
+		SnapshotID: snapT1,
+		TargetDir:  restoreT1Dir,
+	})
+	resT1 := waitDesktopCloudRestoreDone(t, 15*time.Second)
+	if resT1.LastRestoreError != "" || resT1.LastRestoreResult == nil || resT1.LastRestoreResult.RestoredFiles != 4 || !resT1.LastRestoreResult.LANIsolated {
+		t.Fatalf("restore T1 failed: %+v", resT1)
+	}
+	if b, err := os.ReadFile(filepath.Join(restoreT1Dir, "data", filepath.FromSlash(docPath))); err != nil || !strings.Contains(string(b), "版本1日记") {
+		t.Fatalf("T1 diary content mismatch: %q %v", b, err)
+	}
+	if _, statErr := os.Stat(filepath.Join(restoreT1Dir, "data", "assets", "pic2.png")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("T1 should not contain pic2.png added in T2")
+	}
+
+	restoreT2Dir := filepath.Join(t.TempDir(), "restore-t2")
+	_ = CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{
+		DeviceID:   curDevID,
+		SnapshotID: snapT2,
+		TargetDir:  restoreT2Dir,
+	})
+	resT2 := waitDesktopCloudRestoreDone(t, 15*time.Second)
+	if resT2.LastRestoreError != "" || resT2.LastRestoreResult == nil || resT2.LastRestoreResult.RestoredFiles != 5 || !resT2.LastRestoreResult.LANIsolated {
+		t.Fatalf("restore T2 failed: %+v", resT2)
+	}
+	if b, err := os.ReadFile(filepath.Join(restoreT2Dir, "data", filepath.FromSlash(avPath))); err != nil || !strings.Contains(string(b), "28.8") {
+		t.Fatalf("T2 ledger content mismatch: %q %v", b, err)
+	}
+
+	// 5. 切换当前工作空间到恢复副本 T2：验证内核自动隔离局域网同步，显式确认后成功解除隔离
+	util.WorkspaceDir = restoreT2Dir
+	util.DataDir = filepath.Join(restoreT2Dir, "data")
+	var stIso CloudBackupStatus
+	if err := json.Unmarshal([]byte(CloudBackupStatusDesktop()), &stIso); err != nil || !stIso.LANIsolated || stIso.LANIsolation == nil || stIso.LANIsolation.SourceSnapshotID != snapT2 {
+		t.Fatalf("expected restored workspace status to report LAN isolation: %+v", stIso)
+	}
+	if got := CloudBackupClearLANIsolationDesktop(false); !strings.Contains(got, "必须明确确认") {
+		t.Fatalf("expected unconfirmed isolation lift to be rejected: %s", got)
+	}
+	var stCleared CloudBackupStatus
+	if err := json.Unmarshal([]byte(CloudBackupClearLANIsolationDesktop(true)), &stCleared); err != nil || !stCleared.OK || stCleared.LANIsolated {
+		t.Fatalf("expected confirmed isolation lift to succeed: %+v", stCleared)
+	}
+}
+
+func TestStep28LiveOSSMultiPointHistoryAndRestore(t *testing.T) {
+	if !backuprepo.LocalSecretProtectionSupported() {
+		t.Skip("Windows DPAPI test requires Windows")
+	}
+	cfgPath, err := filepath.Abs(filepath.Join("..", "..", "..", ".dev", "oss-test.local.json"))
+	if err != nil {
+		t.Skip("cannot locate .dev/oss-test.local.json")
+	}
+	raw, err := os.ReadFile(cfgPath)
+	if errors.Is(err, os.ErrNotExist) {
+		t.Skip("live OSS config not present")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var live struct {
+		Region          string `json:"region"`
+		Endpoint        string `json:"endpoint"`
+		Bucket          string `json:"bucket"`
+		AccessKeyID     string `json:"accessKeyId"`
+		AccessKeySecret string `json:"accessKeySecret"`
+		TestPrefix      string `json:"testPrefix"`
+	}
+	if err := json.Unmarshal(raw, &live); err != nil {
+		t.Fatal(err)
+	}
+	if live.Region == "" || live.Bucket == "" || live.AccessKeyID == "" || live.AccessKeySecret == "" {
+		t.Skip("incomplete live OSS config")
+	}
+	if live.TestPrefix == "" {
+		live.TestPrefix = "youthlite-backup-test"
+	}
+
+	resetCloudBackupTestState(t)
+	t.Cleanup(func() { resetCloudBackupTestState(t) })
+
+	randBuf := make([]byte, 4)
+	_, _ = rand.Read(randBuf)
+	runPrefix := fmt.Sprintf("%s/p28-%s-%s", strings.Trim(live.TestPrefix, "/"), time.Now().UTC().Format("20060102T150405Z"), hex.EncodeToString(randBuf))
+
+	cleanStore, err := backuprepo.NewOSSStore(backuprepo.OSSConfig{
+		Region:          live.Region,
+		Endpoint:        live.Endpoint,
+		Bucket:          live.Bucket,
+		AccessKeyID:     live.AccessKeyID,
+		AccessKeySecret: live.AccessKeySecret,
+		KeyPrefix:       runPrefix,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		items, _ := cleanStore.List(ctx, "")
+		for _, item := range items {
+			_ = cleanStore.Delete(ctx, item.Key)
+		}
+		rem, _ := cleanStore.List(ctx, "")
+		t.Logf("LIVE_P28_CLEANUP prefix=%s deleted=%d remaining=%d", runPrefix, len(items), len(rem))
+	})
+
+	localAppData := t.TempDir()
+	t.Setenv("LOCALAPPDATA", localAppData)
+	wsOrigin := t.TempDir()
+	dataOrigin := filepath.Join(wsOrigin, "data")
+	prevWS, prevData := util.WorkspaceDir, util.DataDir
+	util.WorkspaceDir, util.DataDir = wsOrigin, dataOrigin
+	t.Cleanup(func() { util.WorkspaceDir, util.DataDir = prevWS, prevData })
+
+	prevKDF := cloudBackupKDFParams
+	cloudBackupKDFParams = func() backuprepo.KDFParams {
+		return backuprepo.KDFParams{Algorithm: "argon2id", Time: 1, MemoryKiB: 16 * 1024, Threads: 2}
+	}
+	t.Cleanup(func() { cloudBackupKDFParams = prevKDF })
+
+	nb := "20260101000000-nb28oss"
+	docPath := nb + "/20261227000028-live.sy"
+	avPath := "storage/av/20261227000028-avlive.json"
+	writeModelTestFile(t, dataOrigin, nb+"/.siyuan/conf.json", []byte(`{"name":"2026真实OSS恢复验证本"}`))
+	writeModelTestFile(t, dataOrigin, docPath, []byte(`{"ID":"20261227000028-live","Type":"NodeDocument","Properties":{"title":"真实OSS时间点1"}}`))
+	writeModelTestFile(t, dataOrigin, avPath, []byte(`{"id":"20261227000028-avlive","rows":[{"id":"r1","amt":88.5}]}`))
+	writeModelTestFile(t, dataOrigin, "assets/live-img.png", makeModelBlob(31, 200*1024))
+
+	cfgRaw := CloudBackupConfigureDesktop(CloudBackupConfigInput{
+		Region:          live.Region,
+		Endpoint:        live.Endpoint,
+		Bucket:          live.Bucket,
+		AccessKeyID:     live.AccessKeyID,
+		AccessKeySecret: live.AccessKeySecret,
+		KeyPrefix:       runPrefix,
+		Passphrase:      "LiveP28Pass#2026",
+	})
+	var cfgSt CloudBackupStatus
+	if err := json.Unmarshal([]byte(cfgRaw), &cfgSt); err != nil || !cfgSt.OK || !cfgSt.VaultUnlocked {
+		t.Fatalf("live OSS p28 configure failed: %s", cfgRaw)
+	}
+
+	_ = CloudBackupStartDesktop("真实OSS T1", false, false)
+	s1 := waitDesktopCloudBackupDone(t, 45*time.Second)
+	if s1.LastError != "" || s1.LastResult == nil {
+		t.Fatalf("live OSS T1 failed: %+v", s1)
+	}
+	time.Sleep(25 * time.Millisecond)
+	writeModelTestFile(t, dataOrigin, docPath, []byte(`{"ID":"20261227000028-live","Type":"NodeDocument","Properties":{"title":"真实OSS时间点2"}}`))
+	writeModelTestFile(t, dataOrigin, avPath, []byte(`{"id":"20261227000028-avlive","rows":[{"id":"r1","amt":88.5},{"id":"r2","amt":11.5}]}`))
+	_ = CloudBackupStartDesktop("真实OSS T2", true, false)
+	s2 := waitDesktopCloudBackupDone(t, 45*time.Second)
+	if s2.LastError != "" || s2.LastResult == nil {
+		t.Fatalf("live OSS T2 failed: %+v", s2)
+	}
+
+	var listResp CloudBackupSnapshotsResponse
+	if err := json.Unmarshal([]byte(CloudBackupListSnapshotsDesktop("")), &listResp); err != nil || !listResp.OK || len(listResp.Snapshots) != 2 {
+		t.Fatalf("live OSS list snapshots failed: %+v err=%v", listResp, err)
+	}
+	t.Logf("LIVE_P28_LIST count=%d latest=%s older=%s", len(listResp.Snapshots), listResp.Snapshots[0].SnapshotID, listResp.Snapshots[1].SnapshotID)
+
+	// 彻底移除原工作空间后，直接从真实阿里云 OSS 恢复 T1 和 T2 两个不同时间点
+	_ = os.RemoveAll(wsOrigin)
+	curDevID, _, _ := currentBackupDeviceInfo()
+	t1Target := filepath.Join(t.TempDir(), "live-restore-t1")
+	_ = CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{DeviceID: curDevID, SnapshotID: s1.LastResult.SnapshotID, TargetDir: t1Target})
+	r1 := waitDesktopCloudRestoreDone(t, 45*time.Second)
+	if r1.LastRestoreError != "" || r1.LastRestoreResult == nil || !r1.LastRestoreResult.LANIsolated {
+		t.Fatalf("live OSS restore T1 failed: %+v", r1)
+	}
+	if b, err := os.ReadFile(filepath.Join(t1Target, "data", filepath.FromSlash(docPath))); err != nil || !strings.Contains(string(b), "真实OSS时间点1") {
+		t.Fatalf("live OSS T1 content mismatch: %q %v", b, err)
+	}
+
+	t2Target := filepath.Join(t.TempDir(), "live-restore-t2")
+	_ = CloudBackupRestoreStartDesktop(CloudBackupRestoreInput{DeviceID: curDevID, SnapshotID: s2.LastResult.SnapshotID, TargetDir: t2Target})
+	r2 := waitDesktopCloudRestoreDone(t, 45*time.Second)
+	if r2.LastRestoreError != "" || r2.LastRestoreResult == nil || !r2.LastRestoreResult.LANIsolated {
+		t.Fatalf("live OSS restore T2 failed: %+v", r2)
+	}
+	if b, err := os.ReadFile(filepath.Join(t2Target, "data", filepath.FromSlash(avPath))); err != nil || !strings.Contains(string(b), "11.5") {
+		t.Fatalf("live OSS T2 ledger mismatch: %q %v", b, err)
+	}
+	t.Logf("LIVE_P28_RESTORE t1_files=%d t2_files=%d t2_bytes=%d", r1.LastRestoreResult.RestoredFiles, r2.LastRestoreResult.RestoredFiles, r2.LastRestoreResult.RestoredBytes)
 }

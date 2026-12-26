@@ -62,3 +62,30 @@ var youthCloudBackupExportRecovery = contractHandler(apicontract.YouthCloudBacku
 	}
 	return apicontract.Success(model.CloudBackupExportRecoveryKeyDesktop(request.TargetPath))
 })
+
+var youthCloudBackupSnapshots = contractHandler(apicontract.YouthCloudBackupSnapshots, func(c *gin.Context, request apicontract.YouthCloudBackupSnapshotsRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupListSnapshotsDesktop(request.DeviceFilter))
+})
+
+var youthCloudBackupRestoreStart = contractHandler(apicontract.YouthCloudBackupRestoreStart, func(c *gin.Context, request apicontract.YouthCloudBackupRestoreRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupRestoreStartDesktop(model.CloudBackupRestoreInput{
+		DeviceID:    request.DeviceID,
+		SnapshotID:  request.SnapshotID,
+		TargetDir:   request.TargetDir,
+		Passphrase:  request.Passphrase,
+		RecoveryKey: request.RecoveryKey,
+	}))
+})
+
+var youthCloudBackupClearIsolation = contractHandler(apicontract.YouthCloudBackupClearIsolation, func(c *gin.Context, request apicontract.YouthCloudBackupClearIsolationRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudBackupClearLANIsolationDesktop(request.Confirm))
+})

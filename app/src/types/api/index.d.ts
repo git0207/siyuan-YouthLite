@@ -3246,11 +3246,17 @@ export type WorkspaceStorageData = { "assetsSize": number; "calculatedAt": numbe
 
 export type WorkspaceStorageEntry = { "name": "data" | "repo" | "history" | "temp" | "conf" | "other"; "size": number; };
 
-export type YouthCloudBackupConfigRequestInput = { "accessKeyId": string; "accessKeySecret": string; "bucket": string; "endpoint": string; "keyPrefix": string; "passphrase": string; "recoveryKey": string; "region": string; "repoID": string; };
+export type YouthCloudBackupClearIsolationRequestInput = { "confirm": boolean; };
+
+export type YouthCloudBackupConfigRequestInput = { "accessKeyId"?: string; "accessKeySecret"?: string; "bucket"?: string; "endpoint"?: string; "keyPrefix"?: string; "passphrase"?: string; "recoveryKey"?: string; "region"?: string; "repoID"?: string; };
 
 export type YouthCloudBackupExportRecoveryRequestInput = { "targetPath": string; };
 
-export type YouthCloudBackupStartRequestInput = { "force": boolean; "fullCheck": boolean; "memo": string; };
+export type YouthCloudBackupRestoreRequestInput = { "deviceID": string; "passphrase"?: string; "recoveryKey"?: string; "snapshotID": string; "targetDir": string; };
+
+export type YouthCloudBackupSnapshotsRequestInput = { "deviceFilter"?: string; };
+
+export type YouthCloudBackupStartRequestInput = { "force"?: boolean; "fullCheck"?: boolean; "memo"?: string; };
 
 export type YouthLanImportPairRequestInput = { "content": string; };
 
@@ -9792,6 +9798,16 @@ export interface APIPOSTRoutes {
         authorization?: readonly ["authenticated","admin"];
     };
     /**
+     * 在用户核对恢复数据后显式解除当前工作空间的局域网同步隔离。
+     */
+    "/api/sync/youthCloudBackupClearIsolation": {
+        request: YouthCloudBackupClearIsolationRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
      * 使用本机 DPAPI 保存 OSS 凭据并初始化或解锁云端加密备份仓库。
      */
     "/api/sync/youthCloudBackupConfigure": {
@@ -9806,6 +9822,26 @@ export interface APIPOSTRoutes {
      */
     "/api/sync/youthCloudBackupExportRecovery": {
         request: YouthCloudBackupExportRecoveryRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 异步启动指定快照到独立空目录的隔离完整恢复。
+     */
+    "/api/sync/youthCloudBackupRestoreStart": {
+        request: YouthCloudBackupRestoreRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 列举并解密云端全部设备的加密快照历史清单。
+     */
+    "/api/sync/youthCloudBackupSnapshots": {
+        request: YouthCloudBackupSnapshotsRequestInput;
         response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */

@@ -1008,6 +1008,48 @@ func TestStep25TamperedIndexAndFailClosedIsolation(t *testing.T) {
 	if err := CheckLANAllowed(corruptWS); !errors.Is(err, ErrRestoreLANIsolated) {
 		t.Fatalf("expected ErrRestoreLANIsolated on corrupt marker, got %v", err)
 	}
+
+	// 验证目标磁盘空间不足预检（不下载对象、不建目标目录、不影响原工作空间）
+	lowDiskTarget := filepath.Join(root, "restore-low-disk")
+	store.ResetStats()
+	if _, err := RestoreWorkspace(ctx, RestoreOptions{
+		Store:              store,
+		RepoID:             vaultCfg.RepoID,
+		DeviceID:           "win-aad",
+		SnapshotID:         r2.SnapshotID,
+		MasterKey:          masterKey,
+		TargetWorkspaceDir: lowDiskTarget,
+		DiskSpaceFn: func(_ string) (uint64, error) {
+			return 1024 * 1024, nil // 仅 1 MiB 可用，低于 2*TotalSize + 32 MiB 门槛
+		},
+	}); !errors.Is(err, ErrInsufficientDiskSpace) {
+		t.Fatalf("expected ErrInsufficientDiskSpace, got %v", err)
+	}
+	if _, statErr := os.Stat(lowDiskTarget); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("low disk failure should not create target dir: %v", statErr)
+	}
+	// 验证直接使用 MasterKey 恢复与实时进度回调
+	var phases []string
+	mkTarget := filepath.Join(root, "restore-masterkey-progress")
+	resMK, err := RestoreWorkspace(ctx, RestoreOptions{
+		Store:              store,
+		RepoID:             vaultCfg.RepoID,
+		DeviceID:           "win-aad",
+		SnapshotID:         r2.SnapshotID,
+		MasterKey:          masterKey,
+		TargetWorkspaceDir: mkTarget,
+		OnProgress: func(p RestoreProgress) {
+			if len(phases) == 0 || phases[len(phases)-1] != p.Phase {
+				phases = append(phases, p.Phase)
+			}
+		},
+	})
+	if err != nil || resMK.RestoredFiles != 1 || !resMK.LANIsolated {
+		t.Fatalf("MasterKey restore failed: res=%+v err=%v", resMK, err)
+	}
+	if len(phases) < 4 || phases[0] != "preflight" || phases[len(phases)-1] != "completed" {
+		t.Fatalf("unexpected restore progress phases: %v", phases)
+	}
 }
 
 func dirSizeBytes(t *testing.T, root string) int64 {

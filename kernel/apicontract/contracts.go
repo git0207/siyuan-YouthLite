@@ -1103,6 +1103,15 @@ var YouthCloudBackupStart = define[YouthCloudBackupStartRequest, string]("youthC
 
 // YouthCloudBackupExportRecovery 由内核将离线恢复密钥直接写入用户选定的安全路径，不经接口返回密钥。
 var YouthCloudBackupExportRecovery = define[YouthCloudBackupExportRecoveryRequest, string]("youthCloudBackupExportRecovery", "/api/sync/youthCloudBackupExportRecovery", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupSnapshots 列举并解密云端全部设备的加密快照历史清单。
+var YouthCloudBackupSnapshots = define[YouthCloudBackupSnapshotsRequest, string]("youthCloudBackupSnapshots", "/api/sync/youthCloudBackupSnapshots", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupRestoreStart 异步启动指定快照到独立空目录的隔离完整恢复。
+var YouthCloudBackupRestoreStart = define[YouthCloudBackupRestoreRequest, string]("youthCloudBackupRestoreStart", "/api/sync/youthCloudBackupRestoreStart", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthCloudBackupClearIsolation 在用户核对恢复数据后显式解除当前工作空间的局域网同步隔离。
+var YouthCloudBackupClearIsolation = define[YouthCloudBackupClearIsolationRequest, string]("youthCloudBackupClearIsolation", "/api/sync/youthCloudBackupClearIsolation", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var SetSyncGenerateConflictDoc = define[SyncEnabledRequest, Null]("setSyncGenerateConflictDoc", "/api/sync/setSyncGenerateConflictDoc", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var SetSyncMode = define[SyncModeRequest, Null]("setSyncMode", "/api/sync/setSyncMode", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 

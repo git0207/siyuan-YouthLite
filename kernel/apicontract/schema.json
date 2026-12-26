@@ -137597,6 +137597,18 @@
       ],
       "additionalProperties": false
     },
+    "YouthCloudBackupClearIsolationRequestInput": {
+      "type": "object",
+      "properties": {
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "confirm"
+      ],
+      "additionalProperties": false
+    },
     "YouthCloudBackupConfigRequestInput": {
       "type": "object",
       "properties": {
@@ -137628,17 +137640,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "accessKeyId",
-        "accessKeySecret",
-        "bucket",
-        "endpoint",
-        "keyPrefix",
-        "passphrase",
-        "recoveryKey",
-        "region",
-        "repoID"
-      ],
       "additionalProperties": false
     },
     "YouthCloudBackupExportRecoveryRequestInput": {
@@ -137651,6 +137652,41 @@
       "required": [
         "targetPath"
       ],
+      "additionalProperties": false
+    },
+    "YouthCloudBackupRestoreRequestInput": {
+      "type": "object",
+      "properties": {
+        "deviceID": {
+          "type": "string"
+        },
+        "passphrase": {
+          "type": "string"
+        },
+        "recoveryKey": {
+          "type": "string"
+        },
+        "snapshotID": {
+          "type": "string"
+        },
+        "targetDir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceID",
+        "snapshotID",
+        "targetDir"
+      ],
+      "additionalProperties": false
+    },
+    "YouthCloudBackupSnapshotsRequestInput": {
+      "type": "object",
+      "properties": {
+        "deviceFilter": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     },
     "YouthCloudBackupStartRequestInput": {
@@ -137666,11 +137702,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "force",
-        "fullCheck",
-        "memo"
-      ],
       "additionalProperties": false
     },
     "YouthLanImportPairRequestInput": {
@@ -199289,6 +199320,86 @@
     },
     {
       "method": "POST",
+      "path": "/api/sync/youthCloudBackupClearIsolation",
+      "handler": "youthCloudBackupClearIsolation",
+      "authorization": [
+        "authenticated",
+        "admin",
+        "writable"
+      ],
+      "body": "json",
+      "request": {
+        "$ref": "#/$defs/YouthCloudBackupClearIsolationRequestInput"
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "data": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  -1
+                ]
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "closeTimeout": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "closeTimeout"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
       "path": "/api/sync/youthCloudBackupConfigure",
       "handler": "youthCloudBackupConfigure",
       "authorization": [
@@ -199379,6 +199490,166 @@
       "body": "json",
       "request": {
         "$ref": "#/$defs/YouthCloudBackupExportRecoveryRequestInput"
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "data": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  -1
+                ]
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "closeTimeout": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "closeTimeout"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/youthCloudBackupRestoreStart",
+      "handler": "youthCloudBackupRestoreStart",
+      "authorization": [
+        "authenticated",
+        "admin",
+        "writable"
+      ],
+      "body": "json",
+      "request": {
+        "$ref": "#/$defs/YouthCloudBackupRestoreRequestInput"
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "data": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  -1
+                ]
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "closeTimeout": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "closeTimeout"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/youthCloudBackupSnapshots",
+      "handler": "youthCloudBackupSnapshots",
+      "authorization": [
+        "authenticated",
+        "admin",
+        "writable"
+      ],
+      "body": "json",
+      "request": {
+        "$ref": "#/$defs/YouthCloudBackupSnapshotsRequestInput"
       },
       "response": {
         "anyOf": [

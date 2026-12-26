@@ -77,26 +77,40 @@ func ListSnapshots(ctx context.Context, store ObjectStore, repoID string, master
 	return manifests, nil
 }
 
+// RestoreProgress 描述隔离恢复过程中的实时阶段与下载校验进度。
+type RestoreProgress struct {
+	Phase           string `json:"phase"`           // preflight / downloading / checkout / verifying / finalizing / completed / failed
+	Done            int    `json:"done"`            // 当前阶段已完成对象数
+	Total           int    `json:"total"`           // 当前阶段总对象数
+	DownloadedBytes int64  `json:"downloadedBytes"` // 累计下载加密对象字节数
+	Message         string `json:"message,omitempty"`
+}
+
 // RestoreOptions 指定隔离完整恢复所需的全部参数。
-// Passphrase 和 RecoveryKey 任选其一提供；目标工作空间必须不存在或为空目录。
+// MasterKey、Passphrase 和 RecoveryKey 任选其一提供；目标工作空间必须不存在或为空目录。
 type RestoreOptions struct {
 	Store              ObjectStore
 	RepoID             string
 	DeviceID           string
 	SnapshotID         string
+	MasterKey          []byte
 	Passphrase         string
 	RecoveryKey        string
 	TargetWorkspaceDir string
+	OnProgress         func(RestoreProgress)
+	// DiskSpaceFn 可选覆盖磁盘可用空间探测函数，便于测试确定性注入磁盘不足。
+	DiskSpaceFn func(dir string) (uint64, error)
 }
 
 // RestoreResult 汇总隔离恢复验证结果。
 type RestoreResult struct {
-	TargetWorkspaceDir string
-	Manifest           *SnapshotManifest
-	RestoredFiles      int
-	RestoredBytes      int64
-	DownloadedObjects  int
-	LANIsolated        bool
+	TargetWorkspaceDir string            `json:"targetWorkspaceDir"`
+	Manifest           *SnapshotManifest `json:"manifest"`
+	RestoredFiles      int               `json:"restoredFiles"`
+	RestoredBytes      int64             `json:"restoredBytes"`
+	DownloadedObjects  int               `json:"downloadedObjects"`
+	DownloadedBytes    int64             `json:"downloadedBytes"`
+	LANIsolated        bool              `json:"lanIsolated"`
 }
 
 // RestoreWorkspace 在完全不依赖原工作空间及原本地仓库的前提下，将指定历史快照恢复到全新隔离目录。
@@ -123,13 +137,25 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		return nil, err
 	}
 
-	// 1. 加载云端 vault.json 并使用恢复密码或离线恢复密钥解封 32 字节主密钥。
+	emit := func(p RestoreProgress) {
+		if opts.OnProgress != nil {
+			opts.OnProgress(p)
+		}
+	}
+	emit(RestoreProgress{Phase: "preflight", Message: "正在核对恢复凭据、快照清单与目标磁盘空间……"})
+
+	// 1. 加载云端 vault.json 并使用本机主密钥、恢复密码或离线恢复密钥验证 32 字节主密钥。
 	vaultCfg, err := LoadVaultConfig(ctx, opts.Store, opts.RepoID)
 	if err != nil {
 		return nil, err
 	}
 	var masterKey []byte
 	switch {
+	case len(opts.MasterKey) == MasterKeySize:
+		if masterKeyCheckHash(vaultCfg.RepoID, opts.MasterKey) != vaultCfg.MasterKeyCheckHash {
+			return nil, ErrInvalidCredentials
+		}
+		masterKey = append([]byte(nil), opts.MasterKey...)
 	case opts.RecoveryKey != "":
 		masterKey, err = UnlockWithRecoveryKey(vaultCfg, opts.RecoveryKey)
 	case opts.Passphrase != "":
@@ -199,11 +225,22 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		return nil, fmt.Errorf("%w: manifest count/size disagrees with index", ErrCorruptObject)
 	}
 
-	// 4. 在目标父目录创建同卷临时暂存目录，失败时自动彻底清除。
+	// 4. 目标卷可用空间预检（暂存仓库对象 + 还原数据 + SQLite 重建余量，至少需要 2*TotalSize + 32 MiB）。
 	parentDir := filepath.Dir(targetAbs)
 	if err = os.MkdirAll(parentDir, 0755); err != nil {
 		return nil, err
 	}
+	diskSpaceFn := opts.DiskSpaceFn
+	if diskSpaceFn == nil {
+		diskSpaceFn = AvailableDiskBytes
+	}
+	requiredBytes := uint64(max(0, manifest.TotalSize))*2 + 32*1024*1024
+	if freeBytes, diskErr := diskSpaceFn(parentDir); diskErr == nil && freeBytes < requiredBytes {
+		return nil, fmt.Errorf("%w（需要至少 %d MiB，当前可用 %d MiB）",
+			ErrInsufficientDiskSpace, (requiredBytes+1024*1024-1)/(1024*1024), freeBytes/(1024*1024))
+	}
+
+	// 在目标父目录创建同卷临时暂存目录，失败时自动彻底清除。
 	stagingDir, err := os.MkdirTemp(parentDir, ".restore-staging-*")
 	if err != nil {
 		return nil, err
@@ -227,6 +264,10 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 
 	// 5. 下载并逐个解密校验 File 元数据与 Chunk 数据块，全部通过后再写入临时 Dejavu 仓库。
 	downloadedObjects := 0
+	var downloadedBytes int64
+	totalEstimatedObjects := len(index.Files) + max(manifest.UniqueChunkCount, len(index.Files))
+	emit(RestoreProgress{Phase: "downloading", Done: 0, Total: totalEstimatedObjects, Message: "正在从云端下载并逐块校验加密数据……"})
+
 	seenFile := make(map[string]bool, len(index.Files))
 	seenPath := make(map[string]bool, len(index.Files))
 	expectedFiles := make([]*entity.File, 0, len(index.Files))
@@ -253,6 +294,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 			return nil, err
 		}
 		downloadedObjects++
+		downloadedBytes += int64(len(rawFile))
 		fileObj, err := VerifyFileObject(masterKey, fileID, rawFile)
 		if err != nil {
 			return nil, err
@@ -265,6 +307,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		if err = writeRepoObject(stagingRepoDir, fileID, rawFile); err != nil {
 			return nil, err
 		}
+		emit(RestoreProgress{Phase: "downloading", Done: downloadedObjects, Total: max(totalEstimatedObjects, downloadedObjects), DownloadedBytes: downloadedBytes, Message: "正在下载并校验文件元数据……"})
 
 		var chunkSum int64
 		for _, chunkID := range fileObj.Chunks {
@@ -282,6 +325,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 					return nil, err
 				}
 				downloadedObjects++
+				downloadedBytes += int64(len(rawChunk))
 				sz, err = VerifyChunkObject(masterKey, chunkID, rawChunk)
 				if err != nil {
 					return nil, err
@@ -290,6 +334,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 					return nil, err
 				}
 				chunkSizes[chunkID] = sz
+				emit(RestoreProgress{Phase: "downloading", Done: downloadedObjects, Total: max(totalEstimatedObjects, downloadedObjects), DownloadedBytes: downloadedBytes, Message: "正在下载并校验加密数据块……"})
 			}
 			chunkSum += sz
 		}
@@ -300,6 +345,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 	}
 
 	// 6. 调用 Dejavu 原生 Checkout 将已校验快照还原到空 data 目录。
+	emit(RestoreProgress{Phase: "checkout", Done: downloadedObjects, Total: downloadedObjects, DownloadedBytes: downloadedBytes, Message: "正在将已校验快照检出到隔离数据目录……"})
 	tempRepo, err := dejavu.NewRepoWithOptions(dejavu.Options{
 		DataPath:             stagingDataDir,
 		RepoPath:             stagingRepoDir,
@@ -328,8 +374,9 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 	}
 
 	// 7. 落盘复核：确认每个目标文件均已存在且字节数与元数据完全一致。
+	emit(RestoreProgress{Phase: "verifying", Done: 0, Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在复核已恢复文件的完整性……"})
 	var restoredBytes int64
-	for _, f := range expectedFiles {
+	for i, f := range expectedFiles {
 		abs := filepath.Join(stagingDataDir, filepath.FromSlash(strings.TrimPrefix(f.Path, "/")))
 		info, statErr := os.Stat(abs)
 		if statErr != nil {
@@ -339,9 +386,11 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 			return nil, fmt.Errorf("%w: restored file size mismatch %s got=%d want=%d", ErrCorruptObject, f.Path, info.Size(), f.Size)
 		}
 		restoredBytes += info.Size()
+		emit(RestoreProgress{Phase: "verifying", Done: i + 1, Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在复核已恢复文件的完整性……"})
 	}
 
 	// 8. 清理临时还原仓库，并在切换前写入持久化工作空间级局域网同步隔离标记。
+	emit(RestoreProgress{Phase: "finalizing", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在写入局域网同步隔离标记并完成切换……"})
 	for _, tmpSub := range []string{stagingRepoDir, stagingHistoryDir, stagingTempDir} {
 		if err = os.RemoveAll(tmpSub); err != nil {
 			return nil, err
@@ -371,6 +420,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		return nil, err
 	}
 	cleanupStaging = false
+	emit(RestoreProgress{Phase: "completed", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "隔离恢复完成，新工作空间已自动隔离局域网同步。"})
 
 	return &RestoreResult{
 		TargetWorkspaceDir: targetAbs,
@@ -378,6 +428,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		RestoredFiles:      len(expectedFiles),
 		RestoredBytes:      restoredBytes,
 		DownloadedObjects:  downloadedObjects,
+		DownloadedBytes:    downloadedBytes,
 		LANIsolated:        true,
 	}, nil
 }

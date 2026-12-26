@@ -51,12 +51,30 @@ type CloudBackupRunSummary struct {
 	RequestStats       backuprepo.StoreStats `json:"requestStats"`
 }
 
+// CloudBackupRestoreInput 接收桌面端发起隔离完整恢复的参数。
+type CloudBackupRestoreInput struct {
+	DeviceID    string `json:"deviceID"`
+	SnapshotID  string `json:"snapshotID"`
+	TargetDir   string `json:"targetDir"`
+	Passphrase  string `json:"passphrase"`
+	RecoveryKey string `json:"recoveryKey"`
+}
+
+// CloudBackupSnapshotsResponse 返回云端备份历史列表。
+type CloudBackupSnapshotsResponse struct {
+	OK              bool                           `json:"ok"`
+	CurrentDeviceID string                         `json:"currentDeviceID,omitempty"`
+	Snapshots       []*backuprepo.SnapshotManifest `json:"snapshots"`
+	Error           string                         `json:"error,omitempty"`
+}
+
 // CloudBackupStatus 是返回给桌面设置页的安全状态视图，绝不包含任何明文密钥或密码。
 type CloudBackupStatus struct {
 	OK                      bool                           `json:"ok"`
 	Supported               bool                           `json:"supported"`
 	Configured              bool                           `json:"configured"`
 	VaultUnlocked           bool                           `json:"vaultUnlocked"`
+	CurrentDeviceID         string                         `json:"currentDeviceID,omitempty"`
 	Config                  backuprepo.DesktopPublicConfig `json:"config"`
 	Running                 bool                           `json:"running"`
 	Progress                backuprepo.BackupProgress      `json:"progress"`
@@ -69,7 +87,13 @@ type CloudBackupStatus struct {
 	LastAttemptAt           int64                          `json:"lastAttemptAt,omitempty"`
 	LastError               string                         `json:"lastError,omitempty"`
 	LastResult              *CloudBackupRunSummary         `json:"lastResult,omitempty"`
+	RestoreRunning          bool                           `json:"restoreRunning"`
+	RestoreProgress         backuprepo.RestoreProgress     `json:"restoreProgress"`
+	LastRestoreAt           int64                          `json:"lastRestoreAt,omitempty"`
+	LastRestoreError        string                         `json:"lastRestoreError,omitempty"`
+	LastRestoreResult       *backuprepo.RestoreResult      `json:"lastRestoreResult,omitempty"`
 	LANIsolated             bool                           `json:"lanIsolated"`
+	LANIsolation            *backuprepo.LANIsolationState  `json:"lanIsolation,omitempty"`
 	CreatedNewVault         bool                           `json:"createdNewVault,omitempty"`
 	Message                 string                         `json:"message,omitempty"`
 	Error                   string                         `json:"error,omitempty"`
@@ -85,18 +109,24 @@ type cloudBackupConnChecker interface {
 }
 
 var (
-	cloudBackupMu      sync.Mutex
-	cloudBackupRunning bool
-	cloudBackupProg    backuprepo.BackupProgress
-	cloudBackupLastAt  int64
-	cloudBackupLastErr string
-	cloudBackupLastRes *CloudBackupRunSummary
+	cloudBackupMu       sync.Mutex
+	cloudBackupRunning  bool
+	cloudBackupProg     backuprepo.BackupProgress
+	cloudBackupLastAt   int64
+	cloudBackupLastErr  string
+	cloudBackupLastRes  *CloudBackupRunSummary
+	cloudRestoreRunning bool
+	cloudRestoreProg    backuprepo.RestoreProgress
+	cloudRestoreLastAt  int64
+	cloudRestoreLastErr string
+	cloudRestoreLastRes *backuprepo.RestoreResult
 
-	// 测试可替换后端工厂和 KDF 参数；生产环境默认使用真实 OSSStore 与 DefaultKDFParams。
+	// 测试可替换后端工厂、KDF 参数与磁盘空间探测函数；生产环境默认使用真实实现。
 	cloudBackupStoreFactory = func(cfg backuprepo.OSSConfig) (backuprepo.ObjectStore, error) {
 		return backuprepo.NewOSSStore(cfg)
 	}
-	cloudBackupKDFParams = backuprepo.DefaultKDFParams
+	cloudBackupKDFParams   = backuprepo.DefaultKDFParams
+	cloudBackupDiskSpaceFn func(dir string) (uint64, error)
 )
 
 func desktopCloudBackupConfigDir() (string, error) {
@@ -179,18 +209,30 @@ func readLocalWorkspaceBackupState(repoID string) *backuprepo.LocalBackupState {
 }
 
 func buildCloudBackupStatusLocked() CloudBackupStatus {
+	curDevID, _, _ := currentBackupDeviceInfo()
+	isoState, _ := backuprepo.ReadLANIsolation(util.WorkspaceDir)
 	st := CloudBackupStatus{
-		OK:            true,
-		Supported:     backuprepo.LocalSecretProtectionSupported(),
-		Running:       cloudBackupRunning,
-		Progress:      cloudBackupProg,
-		LastAttemptAt: cloudBackupLastAt,
-		LastError:     cloudBackupLastErr,
-		LANIsolated:   backuprepo.IsLANIsolated(util.WorkspaceDir),
+		OK:               true,
+		Supported:        backuprepo.LocalSecretProtectionSupported(),
+		CurrentDeviceID:  curDevID,
+		Running:          cloudBackupRunning,
+		Progress:         cloudBackupProg,
+		LastAttemptAt:    cloudBackupLastAt,
+		LastError:        cloudBackupLastErr,
+		RestoreRunning:   cloudRestoreRunning,
+		RestoreProgress:  cloudRestoreProg,
+		LastRestoreAt:    cloudRestoreLastAt,
+		LastRestoreError: cloudRestoreLastErr,
+		LANIsolated:      backuprepo.IsLANIsolated(util.WorkspaceDir),
+		LANIsolation:     isoState,
 	}
 	if cloudBackupLastRes != nil {
 		cp := *cloudBackupLastRes
 		st.LastResult = &cp
+	}
+	if cloudRestoreLastRes != nil {
+		cp := *cloudRestoreLastRes
+		st.LastRestoreResult = &cp
 	}
 	cfgDir, err := desktopCloudBackupConfigDir()
 	if err != nil {
@@ -263,9 +305,9 @@ func CloudBackupConfigureDesktop(req CloudBackupConfigInput) string {
 		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前系统暂不支持 Windows DPAPI 凭据保护"})
 	}
 	cloudBackupMu.Lock()
-	if cloudBackupRunning {
+	if cloudBackupRunning || cloudRestoreRunning {
 		cloudBackupMu.Unlock()
-		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前正在执行云端备份，请等待完成后再修改配置"})
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前正在执行云端备份或恢复任务，请等待完成后再修改配置"})
 	}
 	cloudBackupMu.Unlock()
 
@@ -408,6 +450,10 @@ func CloudBackupStartDesktop(memo string, fullCheck, force bool) string {
 	}
 
 	cloudBackupMu.Lock()
+	if cloudRestoreRunning {
+		cloudBackupMu.Unlock()
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前正在执行云端恢复任务，请等待完成后再发起备份"})
+	}
 	if cloudBackupRunning {
 		st := buildCloudBackupStatusLocked()
 		st.Message = "备份任务已在运行中。"
@@ -616,4 +662,217 @@ func CloudBackupExportRecoveryKeyDesktop(targetPath string) string {
 		OK:      true,
 		Message: fmt.Sprintf("离线恢复密钥已导出至 %s，请妥善离线保存，切勿放入笔记。", filepath.Base(absTarget)),
 	})
+}
+
+// CloudBackupListSnapshotsDesktop 从云端列举并解密全部设备的历史快照清单，支持按设备或系统筛选。
+func CloudBackupListSnapshotsDesktop(deviceFilter string) string {
+	if !backuprepo.LocalSecretProtectionSupported() {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "当前系统暂不支持 Windows DPAPI 凭据保护"})
+	}
+	cfgDir, err := desktopCloudBackupConfigDir()
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "无法定位本机配置目录"})
+	}
+	cfg, err := backuprepo.LoadDesktopConfig(cfgDir)
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "读取云端备份配置失败：" + err.Error()})
+	}
+	if cfg == nil || !cfg.HasCredentials || !cfg.VaultUnlocked {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "请先完成阿里云 OSS 配置并解锁云端备份仓库"})
+	}
+	masterKey, err := cfg.MasterKeyBytes()
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "云端备份主密钥不可用，请重新解锁仓库"})
+	}
+	store, err := cloudBackupStoreFactory(buildOSSConfigFromDesktop(cfg))
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: err.Error()})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	all, err := backuprepo.ListSnapshots(ctx, store, cfg.RepoID, masterKey)
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "读取云端备份历史失败：" + err.Error()})
+	}
+	curDevID, _, _ := currentBackupDeviceInfo()
+	filter := strings.TrimSpace(deviceFilter)
+	filtered := make([]*backuprepo.SnapshotManifest, 0, len(all))
+	for _, snap := range all {
+		switch strings.ToLower(filter) {
+		case "", "all":
+			filtered = append(filtered, snap)
+		case "current":
+			if snap.DeviceID == curDevID {
+				filtered = append(filtered, snap)
+			}
+		case "windows", "android":
+			if strings.EqualFold(snap.DeviceOS, filter) {
+				filtered = append(filtered, snap)
+			}
+		default:
+			if snap.DeviceID == filter {
+				filtered = append(filtered, snap)
+			}
+		}
+	}
+	return cloudBackupJSON(CloudBackupSnapshotsResponse{
+		OK:              true,
+		CurrentDeviceID: curDevID,
+		Snapshots:       filtered,
+	})
+}
+
+func pathsOverlap(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	relAB, err1 := filepath.Rel(absA, absB)
+	if err1 == nil && (relAB == "." || (!strings.HasPrefix(relAB, ".."+string(os.PathSeparator)) && relAB != "..")) {
+		return true
+	}
+	relBA, err2 := filepath.Rel(absB, absA)
+	if err2 == nil && (relBA == "." || (!strings.HasPrefix(relBA, ".."+string(os.PathSeparator)) && relBA != "..")) {
+		return true
+	}
+	return false
+}
+
+// CloudBackupRestoreStartDesktop 异步启动一次隔离完整恢复到全新空目录，绝不覆盖或触碰当前正式工作空间。
+func CloudBackupRestoreStartDesktop(req CloudBackupRestoreInput) string {
+	if !backuprepo.LocalSecretProtectionSupported() {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前系统暂不支持 Windows DPAPI 凭据保护"})
+	}
+	deviceID := strings.TrimSpace(req.DeviceID)
+	snapshotID := strings.TrimSpace(req.SnapshotID)
+	targetDir := strings.TrimSpace(req.TargetDir)
+	if !backuprepo.IsValidSafeID(deviceID) || !backuprepo.IsValidSafeID(snapshotID) {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "无效的设备或快照标识"})
+	}
+	if targetDir == "" || !filepath.IsAbs(targetDir) {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "请选择有效的绝对目标空目录"})
+	}
+	if pathsOverlap(util.WorkspaceDir, targetDir) {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "为保护当前数据，禁止将历史备份恢复到当前工作空间或其父子目录，请另选独立空目录"})
+	}
+
+	cfgDir, err := desktopCloudBackupConfigDir()
+	if err != nil {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "无法定位本机配置目录"})
+	}
+	cfg, err := backuprepo.LoadDesktopConfig(cfgDir)
+	if err != nil {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "读取云端备份配置失败：" + err.Error()})
+	}
+	if cfg == nil || !cfg.HasCredentials || cfg.RepoID == "" {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "请先配置阿里云 OSS 并解锁云端备份仓库"})
+	}
+	var masterKey []byte
+	if req.Passphrase == "" && strings.TrimSpace(req.RecoveryKey) == "" {
+		masterKey, err = cfg.MasterKeyBytes()
+		if err != nil {
+			return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前仓库尚未解锁，请输入恢复密码或离线恢复密钥"})
+		}
+	}
+	store, err := cloudBackupStoreFactory(buildOSSConfigFromDesktop(cfg))
+	if err != nil {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: err.Error()})
+	}
+
+	cloudBackupMu.Lock()
+	if cloudBackupRunning {
+		cloudBackupMu.Unlock()
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "当前正在执行云端备份任务，请等待完成后再恢复"})
+	}
+	if cloudRestoreRunning {
+		st := buildCloudBackupStatusLocked()
+		st.Message = "恢复任务已在运行中。"
+		cloudBackupMu.Unlock()
+		return cloudBackupJSON(st)
+	}
+	cloudRestoreRunning = true
+	cloudRestoreLastAt = time.Now().UnixMilli()
+	cloudRestoreLastErr = ""
+	cloudRestoreProg = backuprepo.RestoreProgress{
+		Phase:   "preflight",
+		Message: "正在预检目标空间、恢复凭据与快照清单……",
+	}
+	st := buildCloudBackupStatusLocked()
+	st.Message = "已启动云端快照隔离恢复任务。"
+	cloudBackupMu.Unlock()
+
+	diskFn := cloudBackupDiskSpaceFn
+	restoreOpts := backuprepo.RestoreOptions{
+		Store:              store,
+		RepoID:             cfg.RepoID,
+		DeviceID:           deviceID,
+		SnapshotID:         snapshotID,
+		MasterKey:          masterKey,
+		Passphrase:         req.Passphrase,
+		RecoveryKey:        strings.TrimSpace(req.RecoveryKey),
+		TargetWorkspaceDir: targetDir,
+		DiskSpaceFn:        diskFn,
+		OnProgress: func(p backuprepo.RestoreProgress) {
+			cloudBackupMu.Lock()
+			cloudRestoreProg = p
+			cloudBackupMu.Unlock()
+		},
+	}
+	go runDesktopCloudRestoreAsync(restoreOpts)
+	return cloudBackupJSON(st)
+}
+
+func runDesktopCloudRestoreAsync(opts backuprepo.RestoreOptions) {
+	defer logging.Recover()
+	defer func() {
+		cloudBackupMu.Lock()
+		cloudRestoreRunning = false
+		cloudBackupMu.Unlock()
+	}()
+
+	res, err := backuprepo.RestoreWorkspace(context.Background(), opts)
+	if err != nil {
+		logging.LogErrorf("desktop cloud restore failed: %s", err)
+		cloudBackupMu.Lock()
+		cloudRestoreLastErr = err.Error()
+		cloudRestoreProg = backuprepo.RestoreProgress{
+			Phase:   "failed",
+			Message: "恢复失败：" + err.Error(),
+		}
+		cloudBackupMu.Unlock()
+		return
+	}
+	cloudBackupMu.Lock()
+	cloudRestoreLastRes = res
+	cloudRestoreLastErr = ""
+	cloudRestoreProg = backuprepo.RestoreProgress{
+		Phase:           "completed",
+		Done:            res.RestoredFiles,
+		Total:           res.RestoredFiles,
+		DownloadedBytes: res.DownloadedBytes,
+		Message:         fmt.Sprintf("已隔离恢复 %d 个文件至 %s（已自动禁止局域网同步）。", res.RestoredFiles, res.TargetWorkspaceDir),
+	}
+	cloudBackupMu.Unlock()
+}
+
+// CloudBackupClearLANIsolationDesktop 在用户核对恢复副本并明确确认后，解除当前工作空间的局域网同步隔离标记。
+func CloudBackupClearLANIsolationDesktop(confirm bool) string {
+	if !confirm {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除局域网同步隔离必须明确确认"})
+	}
+	if util.WorkspaceDir == "" {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "工作空间未初始化"})
+	}
+	if err := backuprepo.ClearLANIsolation(util.WorkspaceDir); err != nil {
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除局域网同步隔离失败：" + err.Error()})
+	}
+	cloudBackupMu.Lock()
+	st := buildCloudBackupStatusLocked()
+	st.Message = "已解除当前工作空间的局域网同步隔离；如需要与电脑/手机同步，请在上方局域网同步面板检查设置。"
+	cloudBackupMu.Unlock()
+	return cloudBackupJSON(st)
 }
