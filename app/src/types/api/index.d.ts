@@ -3250,6 +3250,8 @@ export type YouthLanImportPairRequestInput = { "content": string; };
 
 export type YouthLanReadRecoveryRequestInput = { "ticket": string; };
 
+export type YouthLanServiceRequestInput = { "action": string; "adapter": string; "auto": boolean; };
+
 export type YouthLanSyncRequestInput = { "decisionsJson": string; };
 
 export type ZipRequestInput = { "path": string; "zipPath": string; };
@@ -9799,6 +9801,16 @@ export interface APIPOSTRoutes {
     };
     "/api/sync/youthLanReadRecovery": {
         request: YouthLanReadRecoveryRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 仅供 Windows 桌面本机管理服务，返回网卡和监听状态的 JSON 字符串，不含配对密钥。
+     */
+    "/api/sync/youthLanService": {
+        request: YouthLanServiceRequestInput;
         response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */

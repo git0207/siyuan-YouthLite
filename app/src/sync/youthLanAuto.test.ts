@@ -177,6 +177,18 @@ test("failed auto sync records the reason, applies backoff and notifies once", a
     assert.equal(state.consecutiveFailures, 0);
 });
 
+test("a paused desktop host skips automatic attempts until it resumes", async () => {
+    const env = loadModule();
+    const original = env.win.JSAndroid.lanPairStatus;
+    env.win.JSAndroid.lanPairStatus = () => JSON.stringify({ok: true, imported: true, paused: true});
+    env.exports.startYouthLanAutoSync();
+    await env.nextTimer();
+    assert.equal(env.syncCalls.length, 0);
+    env.win.JSAndroid.lanPairStatus = original;
+    await env.nextTimer();
+    assert.equal(env.syncCalls.length, 1);
+});
+
 test("cloud sync enabled suppresses automatic attempts", async () => {
     const env = loadModule({cloudSync: true});
     env.exports.startYouthLanAutoSync();

@@ -1081,6 +1081,9 @@ var SetSyncInterval = define[SyncIntervalRequest, Null]("setSyncInterval", "/api
 var SetSyncPerception = define[SyncEnabledRequest, Null]("setSyncPerception", "/api/sync/setSyncPerception", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var SetSyncLAN = define[SyncLANRequest, SyncLANStatus]("setSyncLAN", "/api/sync/setSyncLAN", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var GetSyncLANStatus = define[EmptyRequest, SyncLANStatus]("getSyncLANStatus", "/api/sync/getSyncLANStatus", AuthenticatedAccess|AdminAccess, NoBody, ResponseOptions{}, "POST")
+// YouthLanService 仅供 Windows 桌面本机管理服务，返回网卡和监听状态的 JSON 字符串，不含配对密钥。
+var YouthLanService = define[YouthLanServiceRequest, string]("youthLanService", "/api/sync/youthLanService", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
 var YouthLanPairStatus = define[EmptyRequest, string]("youthLanPairStatus", "/api/sync/youthLanPairStatus", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var YouthLanImportPair = define[YouthLanImportPairRequest, string]("youthLanImportPair", "/api/sync/youthLanImportPair", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var YouthLanSync = define[YouthLanSyncRequest, string]("youthLanSync", "/api/sync/youthLanSync", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")

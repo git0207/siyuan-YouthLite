@@ -581,6 +581,7 @@ func registerSyncRoutes(ginServer *gin.Engine) {
 	ginServer.Handle("POST", "/api/sync/removeCloudSyncDir", contractRouteHandlers(apicontract.RemoveCloudSyncDir, removeCloudSyncDir)...)
 	ginServer.Handle("POST", "/api/sync/listCloudSyncDir", contractRouteHandlers(apicontract.ListCloudSyncDir, listCloudSyncDir)...)
 	ginServer.Handle("POST", "/api/sync/performSync", contractRouteHandlers(apicontract.PerformSync, performSync)...)
+	ginServer.Handle("POST", "/api/sync/youthLanService", contractRouteHandlers(apicontract.YouthLanService, youthLanService)...)
 	ginServer.Handle("POST", "/api/sync/youthLanPairStatus", contractRouteHandlers(apicontract.YouthLanPairStatus, youthLanPairStatus)...)
 	ginServer.Handle("POST", "/api/sync/youthLanImportPair", contractRouteHandlers(apicontract.YouthLanImportPair, youthLanImportPair)...)
 	ginServer.Handle("POST", "/api/sync/youthLanSync", contractRouteHandlers(apicontract.YouthLanSync, youthLanSync)...)

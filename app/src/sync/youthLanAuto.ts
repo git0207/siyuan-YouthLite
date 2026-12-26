@@ -13,7 +13,7 @@ export type TLANResult = {
     Blocked?: TLANConflict[] | null;
     Error?: string;
 };
-export type TLANPairInfo = {ok?: boolean; imported?: boolean; address?: string; error?: string};
+export type TLANPairInfo = {ok?: boolean; imported?: boolean; paused?: boolean; address?: string; error?: string};
 export type TLANRecovery = {base?: TLedgerDoc; local?: TLedgerDoc; remote?: TLedgerDoc; Error?: string};
 export type TLedgerColumn = {key?: {type?: string; name?: string}; values?: Array<any>};
 export type TLedgerDoc = {keyValues?: TLedgerColumn[]};
@@ -249,7 +249,8 @@ export const runYouthLanSync = async (trigger: TLANTrigger, decisions: string[] 
         const blockedKey = blocked.map((item) => item.Ticket).join(",");
         if (trigger === "auto" && blockedKey !== lastNotifiedBlocked) {
             lastNotifiedBlocked = blockedKey;
-            showMessage(`局域网同步发现 ${blocked.length} 个账本冲突，请在「设置 → 账号同步 → 局域网同步（电脑）」选择采用版本。`, 8000, "error");
+            const tab = mobileBridge() ? "账号同步" : "数据仓库";
+            showMessage(`局域网同步发现 ${blocked.length} 个账本冲突，请在「设置 → ${tab} → 局域网同步（电脑）」选择采用版本。`, 8000, "error");
         }
         return result;
     }
@@ -328,7 +329,7 @@ const autoCycle = async () => {
         return;
     }
     publish({pair, pairChecked: true});
-    if (!pair.imported) {
+    if (!pair.imported || pair.paused) {
         scheduleNext(AUTO_INTERVAL_MS);
         return;
     }

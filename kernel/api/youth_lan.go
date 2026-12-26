@@ -10,6 +10,13 @@ import (
 	"github.com/siyuan-note/siyuan/kernel/model"
 )
 
+var youthLanService = contractHandler(apicontract.YouthLanService, func(c *gin.Context, request apicontract.YouthLanServiceRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"error":"仅允许在本机管理同步服务"}`)
+	}
+	return apicontract.Success(model.DesktopLANService(request.Action, request.Adapter, request.Auto))
+})
+
 var youthLanPairStatus = contractHandler(apicontract.YouthLanPairStatus, func(c *gin.Context, request apicontract.EmptyRequest) apicontract.Response[string] {
 	return apicontract.Success(model.LANPairStatusDesktop())
 })

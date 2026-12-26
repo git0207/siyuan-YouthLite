@@ -137621,6 +137621,26 @@
       ],
       "additionalProperties": false
     },
+    "YouthLanServiceRequestInput": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "auto": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "adapter",
+        "auto"
+      ],
+      "additionalProperties": false
+    },
     "YouthLanSyncRequestInput": {
       "type": "object",
       "properties": {
@@ -199363,6 +199383,86 @@
       "body": "json",
       "request": {
         "$ref": "#/$defs/YouthLanReadRecoveryRequestInput"
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "data": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "integer",
+                "enum": [
+                  -1
+                ]
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "closeTimeout": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "closeTimeout"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data"
+            ],
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/youthLanService",
+      "handler": "youthLanService",
+      "authorization": [
+        "authenticated",
+        "admin",
+        "writable"
+      ],
+      "body": "json",
+      "request": {
+        "$ref": "#/$defs/YouthLanServiceRequestInput"
       },
       "response": {
         "anyOf": [

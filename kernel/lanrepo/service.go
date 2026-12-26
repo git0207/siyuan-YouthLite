@@ -4,6 +4,8 @@
 package lanrepo
 
 import (
+	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -19,8 +21,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gofrs/flock"
@@ -28,6 +33,7 @@ import (
 )
 
 const serverName = "youthlite.invalid"
+const idleLease = 5 * time.Minute
 
 type Pair struct {
 	Address     string
@@ -92,6 +98,10 @@ func save(path string, value any) error {
 
 // Serve 只允许使用新目录或本服务已初始化的目录。配对材料永远在 DAV 根目录之外。
 func Serve(store, address string, ready func(string)) error {
+	return serve(context.Background(), store, address, ready)
+}
+
+func serve(ctx context.Context, store, address string, ready func(string)) error {
 	if !privateAddress(address) {
 		return errors.New("listen on a private or loopback IP address only")
 	}
@@ -126,6 +136,17 @@ func Serve(store, address string, ready func(string)) error {
 	if len(id.Token) < 24 || len(id.Key) != 32 {
 		return errors.New("invalid LAN identity")
 	}
+	if ctx.Done() != nil {
+		raw, e := os.ReadFile(filepath.Join(store, "pair.json"))
+		if e == nil {
+			p, parseErr := ParsePair(raw)
+			if parseErr != nil || p.Token != id.Token || !bytes.Equal(p.Key, id.Key) || !bytes.Equal(p.Certificate, id.Certificate) {
+				return errors.New("当前配对与本机仓库不一致，未覆盖原配对")
+			}
+		} else if !os.IsNotExist(e) {
+			return e
+		}
+	}
 	key, err := x509.ParseECPrivateKey(id.Private)
 	if err != nil {
 		return err
@@ -147,15 +168,71 @@ func Serve(store, address string, ready func(string)) error {
 		return err
 	}
 	defer ln.Close()
+	// 已独占仓库且尚未接受请求，清理上次强退留下的 CreateTemp 文件。
+	if err = cleanInterruptedUploads(dir); err != nil {
+		return err
+	}
 	id.Address = ln.Addr().String()
 	if err = save(filepath.Join(store, "pair.json"), id.Pair); err != nil {
 		return err
 	}
 	srv := &http.Server{Handler: handler(dir, id.Token), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
 		ReadTimeout: 3 * time.Minute, WriteTimeout: 3 * time.Minute, MaxHeaderBytes: 32768}
+	// 关闭监听后，等待在途请求结束再释放仓库锁。
+	stopped := make(chan struct{})
+	cancelStop := context.AfterFunc(ctx, func() {
+		defer close(stopped)
+		timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if srv.Shutdown(timeout) != nil {
+			_ = srv.Close()
+		}
+	})
+	defer func() {
+		if !cancelStop() {
+			<-stopped
+		}
+	}()
 	ready(id.Address)
 	return srv.Serve(tls.NewListener(ln, &tls.Config{MinVersion: tls.VersionTLS13,
 		Certificates: []tls.Certificate{{Certificate: [][]byte{id.Certificate}, PrivateKey: key}}}))
+}
+
+func cleanInterruptedUploads(dir string) error {
+	return filepath.WalkDir(dir, func(name string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		suffix, ok := strings.CutPrefix(entry.Name(), ".upload-")
+		if !ok || !entry.Type().IsRegular() {
+			return nil
+		}
+		n, err := strconv.ParseUint(suffix, 10, 32)
+		if err != nil || strconv.FormatUint(n, 10) != suffix {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, name)
+		if err != nil {
+			return err
+		}
+		if !strings.HasPrefix(filepath.ToSlash(rel), "main/siyuan/repo/") {
+			return nil
+		}
+		return os.Remove(name)
+	})
+}
+
+func diskFull(err error) bool {
+	// Windows 的磁盘和文件句柄空间不足分别对应 112、39。
+	return errors.Is(err, syscall.ENOSPC) || runtime.GOOS == "windows" &&
+		(errors.Is(err, syscall.Errno(112)) || errors.Is(err, syscall.Errno(39)))
+}
+
+func writeFailure(w http.ResponseWriter, err error, fallback int) {
+	if diskFull(err) {
+		fallback = http.StatusInsufficientStorage
+	}
+	w.WriteHeader(fallback)
 }
 
 // 同步会话串行发布。进程意外退出时，空闲租约自动失效。
@@ -177,7 +254,8 @@ func handler(dir, token string) http.Handler {
 			return
 		}
 		mu.Lock()
-		if active == 0 && time.Since(last) > 5*time.Minute {
+		remaining := idleLease - time.Since(last)
+		if active == 0 && remaining <= 0 {
 			owner = ""
 		}
 		if r.URL.Path == "/session" {
@@ -189,6 +267,9 @@ func handler(dir, token string) http.Handler {
 			case r.Method == http.MethodDelete && owner == session && active == 0:
 				owner = ""
 			default:
+				if active == 0 && owner != "" && r.Method == http.MethodPost {
+					w.Header().Set("Retry-After", strconv.Itoa(int((remaining+time.Second-1)/time.Second)))
+				}
 				w.WriteHeader(http.StatusLocked)
 				return
 			}
@@ -231,17 +312,17 @@ func handler(dir, token string) http.Handler {
 			dest := filepath.Join(dir, name)
 			f, err := os.CreateTemp(filepath.Dir(dest), ".upload-*")
 			if err != nil {
-				w.WriteHeader(http.StatusConflict)
+				writeFailure(w, err, http.StatusConflict)
 				return
 			}
 			defer os.Remove(f.Name())
 			n, err := io.Copy(f, r.Body)
 			if closeErr := f.Close(); err != nil || closeErr != nil || (r.ContentLength >= 0 && n != r.ContentLength) {
-				w.WriteHeader(http.StatusBadRequest)
+				writeFailure(w, errors.Join(err, closeErr), http.StatusBadRequest)
 				return
 			}
 			if err = os.Rename(f.Name(), dest); err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
+				writeFailure(w, err, http.StatusInternalServerError)
 				return
 			}
 			w.WriteHeader(http.StatusCreated)

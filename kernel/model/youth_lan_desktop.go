@@ -10,11 +10,35 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/siyuan-note/logging"
 	"github.com/siyuan-note/siyuan/kernel/lanrepo"
 	"github.com/siyuan-note/siyuan/kernel/util"
 )
+
+var desktopHost *lanrepo.Host
+var desktopHostMu sync.Mutex
+var desktopNetworks func() ([]lanrepo.Adapter, error)
+
+// InitDesktopLAN 在开始接收桌面请求前注册服务，首次使用不监听端口。
+func InitDesktopLAN() {
+	if desktopNetworks == nil || util.ReadOnly || !util.AttachUI {
+		return
+	}
+	if path, err := desktopLANPairPath(); err == nil {
+		desktopHost = lanrepo.NewHost(filepath.Dir(path), "19420", desktopNetworks)
+	}
+}
+
+func DesktopLANService(action, adapter string, auto bool) string {
+	desktopHostMu.Lock()
+	defer desktopHostMu.Unlock()
+	if desktopHost == nil {
+		return desktopLANJSON(lanrepo.HostStatus{Error: "仅支持 Windows 桌面端"})
+	}
+	return desktopLANJSON(desktopHost.Command(action, adapter, auto))
+}
 
 // desktopLANPairPath 与 Windows 局域网同步工具的默认服务目录保持一致，让自动同步可以直接
 // 使用手动工具已导入的配对文件。手机端配对文件仍保存在 Android 应用私有目录。
@@ -29,6 +53,7 @@ func desktopLANPairPath() (string, error) {
 type desktopLANPairResult struct {
 	OK       bool   `json:"ok"`
 	Imported bool   `json:"imported"`
+	Paused   bool   `json:"paused,omitempty"`
 	Address  string `json:"address,omitempty"`
 	Error    string `json:"error,omitempty"`
 }
@@ -65,11 +90,16 @@ func LANPairStatusDesktop() string {
 		logging.LogErrorf("desktop LAN invalid pair file [%s]: %s", path, err)
 		return desktopLANJSON(desktopLANPairResult{OK: false, Error: "配对文件无效"})
 	}
-	return desktopLANJSON(desktopLANPairResult{OK: true, Imported: true, Address: pair.Address})
+	return desktopLANJSON(desktopLANPairResult{OK: true, Imported: true, Address: pair.Address, Paused: desktopHost != nil && desktopHost.Paused(pair)})
 }
 
 // LANImportPairDesktop 校验并原子替换桌面端默认配对文件。用户也可以继续通过手动工具使用它的路径。
 func LANImportPairDesktop(content string) string {
+	desktopHostMu.Lock()
+	defer desktopHostMu.Unlock()
+	if desktopHost != nil && desktopHost.Enabled() {
+		return desktopLANJSON(desktopLANPairResult{Error: "请先停止本机同步服务再导入其他配对"})
+	}
 	pair, err := lanrepo.ParsePair([]byte(content))
 	if err != nil {
 		return desktopLANJSON(desktopLANPairResult{OK: false, Error: "配对文件无效"})

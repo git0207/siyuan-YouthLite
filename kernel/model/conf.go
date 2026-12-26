@@ -859,6 +859,9 @@ func closeKernel(ctx context.Context, force, setCurrentWorkspace bool, execInsta
 
 	shutdownStarted = true
 	util.IsExiting.Store(true)
+	if desktopHost != nil {
+		desktopHost.Close()
+	}
 	diagnostic.Stage("save configuration")
 	Conf.Close()
 	// 退出前关闭已打开的加密笔记本并推送 closeBox，让前端关闭对应的明文文档标签页，避免重启后泄密。

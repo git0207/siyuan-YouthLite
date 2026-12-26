@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/siyuan-note/dejavu/cloud"
@@ -22,6 +24,7 @@ import (
 type transport struct {
 	*http.Transport
 	address, token, session string
+	remoteFull              atomic.Bool
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -31,7 +34,12 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r := req.Clone(req.Context())
 	r.Header.Set("Authorization", "Bearer "+t.token)
 	r.Header.Set("X-Youth-Session", t.session)
-	return t.Transport.RoundTrip(r)
+	resp, err := t.Transport.RoundTrip(r)
+	// WebDAV 会将部分响应转换为普通错误，在本次会话保留服务端的空间不足状态。
+	if resp != nil && resp.StatusCode == http.StatusInsufficientStorage {
+		t.remoteFull.Store(true)
+	}
+	return resp, err
 }
 
 func (t *transport) lease(method string) error {
@@ -44,6 +52,12 @@ func (t *transport) lease(method string) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if method == http.MethodPost && resp.StatusCode == http.StatusLocked {
+		if seconds, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && seconds > 0 && seconds <= int(idleLease/time.Second) {
+			return fmt.Errorf("同步服务正被占用（423）。若上次同步意外中断，预计还需等待约 %d 秒，可稍后重试", seconds)
+		}
+		return errors.New("同步服务正被占用（423），请等待其他设备完成同步。若连接意外中断，服务空闲 5 分钟后可重试")
+	}
 	if resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("LAN session: %s", resp.Status)
 	}
@@ -106,5 +120,12 @@ func WithStore(pairPath, root string, run func(string, []byte, cloud.Cloud) erro
 	client.SetTransport(t)
 	client.SetTimeout(3 * time.Minute)
 	backend := cloud.NewWebDAV(&cloud.BaseCloud{Conf: &cloud.Conf{Dir: "main", RepoPath: path, AvailableSize: 1 << 50, WebDAV: &cloud.ConfWebDAV{ConcurrentReqs: 4}}}, client)
-	return run(path, p.Key, backend)
+	err = run(path, p.Key, backend)
+	if t.remoteFull.Load() {
+		return errors.New("电脑端局域网同步仓库所在磁盘空间不足（507），请释放空间后重试")
+	}
+	if diskFull(err) {
+		return fmt.Errorf("本机存储空间不足，请释放空间后重试：%w", err)
+	}
+	return err
 }

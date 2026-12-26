@@ -1,4 +1,7 @@
 import type {SettingTabBuilder} from "../setting/builder";
+/// #if !BROWSER
+import {mountYouthLanService} from "./youthLanService";
+/// #endif
 import {escapeHtml} from "../../util/escape";
 import {
     getYouthLanState,
@@ -88,6 +91,9 @@ const mountYouthLanSync = (root: HTMLElement) => {
     }
 
     let chosen: Record<string, string> = {};
+    /// #if !BROWSER
+    mountYouthLanService(block, importButton);
+    /// #endif
     const recoveries: Record<string, TLANRecovery> = {};
     const loadingTickets = new Set<string>();
     let lastBlockedKey = "";
@@ -150,6 +156,9 @@ const mountYouthLanSync = (root: HTMLElement) => {
         }
         if (!state.pair.imported) {
             return {text: "尚未导入配对文件。", isError: false};
+        }
+        if (state.pair.paused && !state.running) {
+            return {text: "本机服务未运行，已暂停自动同步。", isError: false};
         }
         if (state.blocked?.length) {
             return {text: `发现 ${state.blocked.length} 个账本冲突，请为每个账本选择采用的版本。`, isError: false};
