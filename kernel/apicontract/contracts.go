@@ -1112,6 +1112,15 @@ var YouthCloudBackupRestoreStart = define[YouthCloudBackupRestoreRequest, string
 
 // YouthCloudBackupClearIsolation 在用户核对恢复数据后显式解除当前工作空间的局域网同步隔离。
 var YouthCloudBackupClearIsolation = define[YouthCloudBackupClearIsolationRequest, string]("youthCloudBackupClearIsolation", "/api/sync/youthCloudBackupClearIsolation", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthOSSSyncStatus 返回桌面端阿里云 OSS 双向同步的就绪状态与本地序列号（不发起网络请求）。
+var YouthOSSSyncStatus = define[EmptyRequest, string]("youthOSSSyncStatus", "/api/sync/youthOSSSyncStatus", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthOSSSyncRun 在桌面端执行一次阿里云 OSS 加密双向同步与账本按行合并。
+var YouthOSSSyncRun = define[YouthOSSSyncRunRequest, string]("youthOSSSyncRun", "/api/sync/youthOSSSyncRun", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
+// YouthOSSSyncReadRecovery 读取桌面端 OSS 双向同步账本冲突的 base/local/remote 三份备份。
+var YouthOSSSyncReadRecovery = define[YouthOSSSyncReadRecoveryRequest, string]("youthOSSSyncReadRecovery", "/api/sync/youthOSSSyncReadRecovery", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 var SetSyncGenerateConflictDoc = define[SyncEnabledRequest, Null]("setSyncGenerateConflictDoc", "/api/sync/setSyncGenerateConflictDoc", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var SetSyncMode = define[SyncModeRequest, Null]("setSyncMode", "/api/sync/setSyncMode", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 

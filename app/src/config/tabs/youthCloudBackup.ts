@@ -7,6 +7,17 @@ import {fetchSyncPost} from "../../util/fetch";
 import {showMessage} from "../../dialog/message";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import {escapeHtml} from "../../util/escape";
+import type {TLANConflict, TLANRecovery, TLedgerColumn} from "../../sync/youthLanAuto";
+import {
+    getYouthOSSSyncState,
+    readYouthOSSSyncRecovery,
+    refreshYouthOSSSyncStatus,
+    runYouthOSSSync,
+    setYouthOSSAutoEnabled,
+    setYouthOSSWifiOnly,
+    subscribeYouthOSSSync,
+    type TOSSSyncState,
+} from "../../sync/youthOSSAuto";
 
 type CloudBackupPublicConfig = {
     region: string;
@@ -164,6 +175,57 @@ const formatWhen = (when?: number, emptyText = "尚未备份"): string => {
     }
     const pad = (v: number) => String(v).padStart(2, "0");
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+const formatOSSCell = (cell: any): string => {
+    if (!cell) {
+        return "（空）";
+    }
+    switch (cell.type) {
+        case "block":
+            return String(cell.block?.content ?? "");
+        case "number":
+            return String(cell.number?.content ?? "");
+        case "select":
+            return (cell.mSelect || []).map((item: any) => item.content).join("、") || "（空）";
+        case "text":
+            return String(cell.text?.content ?? "");
+        case "date":
+            return cell.date?.isNotEmpty ? new Date(Number(cell.date.content)).toISOString().slice(0, 10) : "（空）";
+        case "checkbox":
+            return cell.checkbox?.checked ? "是" : "否";
+        default:
+            return JSON.stringify(cell).slice(0, 160);
+    }
+};
+
+const describeOSSConflict = (conflict: TLANConflict, recovery?: TLANRecovery): string => {
+    if (!recovery) {
+        return "正在读取冲突备份……";
+    }
+    if (recovery.Error) {
+        return escapeHtml(recovery.Error);
+    }
+    const lines: string[] = [];
+    for (const row of conflict.Rows || []) {
+        lines.push(`<div class="ft__breakword"><b>记录 ${escapeHtml(row)}</b></div>`);
+        const local = recovery.local?.keyValues || [];
+        const remote = recovery.remote?.keyValues || [];
+        const base = recovery.base?.keyValues || [];
+        for (let i = 0; i < local.length; i++) {
+            const name = local[i]?.key?.name || remote[i]?.key?.name || "字段";
+            const getValue = (columns: TLedgerColumn[]) => formatOSSCell((columns[i]?.values || []).find((value) => value.blockID === row));
+            const localText = getValue(local);
+            const remoteText = getValue(remote);
+            const baseText = getValue(base);
+            const primary = local[i]?.key?.type === "block";
+            if (!primary && localText === remoteText) {
+                continue;
+            }
+            lines.push(`<div class="ft__breakword">${escapeHtml(name)}：本机 <b>${escapeHtml(localText)}</b> ／ 云端 <b>${escapeHtml(remoteText)}</b>（上次同步：${escapeHtml(baseText)}）</div>`);
+        }
+    }
+    return lines.join("");
 };
 
 const postJSON = async <T>(url: string, data: Record<string, any>): Promise<T> => {
@@ -375,6 +437,12 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const isolationBanner = block.querySelector<HTMLElement>("#youthCloudIsolationBanner");
     const isolationText = block.querySelector<HTMLElement>("#youthCloudIsolationText");
     const clearIsolationBtn = block.querySelector<HTMLButtonElement>("#youthCloudClearIsolationBtn");
+    const ossSyncStatusEl = block.querySelector<HTMLElement>("#youthOSSSyncStatus");
+    const ossAutoToggle = block.querySelector<HTMLInputElement>("#youthOSSAutoEnabled");
+    const ossWifiRow = block.querySelector<HTMLElement>("#youthOSSWifiOnlyRow");
+    const ossWifiToggle = block.querySelector<HTMLInputElement>("#youthOSSWifiOnly");
+    const ossSyncNowBtn = block.querySelector<HTMLButtonElement>("#youthOSSSyncNowBtn");
+    const ossConflictArea = block.querySelector<HTMLElement>("#youthOSSSyncConflicts");
     const statusEl = block.querySelector<HTMLElement>("#youthCloudBackupStatus");
     const detailEl = block.querySelector<HTMLElement>("#youthCloudBackupDetail");
     const restoreStatusEl = block.querySelector<HTMLElement>("#youthCloudRestoreStatus");
@@ -394,7 +462,8 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const refreshHistoryBtn = block.querySelector<HTMLButtonElement>("#youthCloudRefreshHistoryBtn");
     const historyListEl = block.querySelector<HTMLElement>("#youthCloudHistoryList");
 
-    if (!isolationBanner || !isolationText || !clearIsolationBtn || !statusEl || !detailEl || !restoreStatusEl ||
+    if (!isolationBanner || !isolationText || !clearIsolationBtn || !ossSyncStatusEl || !ossAutoToggle || !ossWifiRow ||
+        !ossWifiToggle || !ossSyncNowBtn || !ossConflictArea || !statusEl || !detailEl || !restoreStatusEl ||
         !regionInput || !endpointInput || !bucketInput || !akInput || !skInput || !prefixInput || !repoIDInput ||
         !passInput || !testBtn || !saveBtn || !backupBtn || !exportBtn || !filterSelect || !refreshHistoryBtn || !historyListEl) {
         return;
@@ -407,6 +476,149 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     let snapshots: CloudBackupSnapshotManifest[] = [];
     let historyLoadedOnce = false;
     const bridge = createCloudBackupBridge();
+
+    // OSS 自动双向同步面板状态与三版本账本冲突处理
+    ossWifiRow.classList.toggle("fn__none", !bridge.isAndroid);
+    let ossChosen: Record<string, string> = {};
+    const ossRecoveries: Record<string, TLANRecovery> = {};
+    const ossLoadingTickets = new Set<string>();
+    let ossLastBlockedKey = "";
+
+    const renderOSSConflicts = (st: TOSSSyncState) => {
+        const blocked = st.blocked || [];
+        if (!blocked.length) {
+            ossConflictArea.innerHTML = "";
+            ossLastBlockedKey = "";
+            return;
+        }
+        ossConflictArea.innerHTML = blocked.map((conflict, index) => {
+            const pick = ossChosen[conflict.Ticket];
+            const busy = st.running;
+            return `<div class="b3-label__text ft__breakword">
+                <div><b>OSS 同步账本冲突 ${index + 1}/${blocked.length}：</b>${escapeHtml(conflict.Path)}</div>
+                ${describeOSSConflict(conflict, ossRecoveries[conflict.Ticket])}
+                <div class="fn__hr"></div>
+                <button class="b3-button b3-button--outline" data-youth-oss-choice="local" data-youth-oss-index="${index}"${pick || busy ? " disabled" : ""}>采用本机版本</button>
+                <div class="fn__space"></div>
+                <button class="b3-button b3-button--outline" data-youth-oss-choice="remote" data-youth-oss-index="${index}"${pick || busy ? " disabled" : ""}>采用云端版本</button>
+                ${pick ? `<div>已选择：${pick === "local" ? "本机" : "云端"}版本</div>` : ""}
+            </div>`;
+        }).join("");
+    };
+
+    const loadOSSRecoveries = async (blocked?: TLANConflict[] | null) => {
+        const tickets = (blocked || []).map((item) => item.Ticket).join(",");
+        if (!tickets || tickets === ossLastBlockedKey) {
+            return;
+        }
+        ossLastBlockedKey = tickets;
+        let changed = false;
+        for (const conflict of blocked || []) {
+            if (ossLoadingTickets.has(conflict.Ticket) || ossRecoveries[conflict.Ticket]) {
+                continue;
+            }
+            ossLoadingTickets.add(conflict.Ticket);
+            try {
+                ossRecoveries[conflict.Ticket] = await readYouthOSSSyncRecovery(conflict.Ticket);
+            } catch (error) {
+                ossRecoveries[conflict.Ticket] = {Error: "无法读取 OSS 同步冲突备份。"};
+            }
+            ossLoadingTickets.delete(conflict.Ticket);
+            changed = true;
+        }
+        if (changed) {
+            renderOSSSync(getYouthOSSSyncState());
+        }
+    };
+
+    const describeOSSSyncStatus = (st: TOSSSyncState): {text: string; isError: boolean} => {
+        if (!st.statusChecked) {
+            return {text: "正在检查阿里云 OSS 双向同步状态……", isError: false};
+        }
+        if (st.status && !st.status.ok) {
+            return {text: `读取 OSS 同步状态失败：${st.status.error || "未知错误"}`, isError: true};
+        }
+        if (!st.status?.vaultUnlocked) {
+            return {text: "请先在下方填写阿里云 OSS 配置并解锁仓库，即可开启自动双向同步。", isError: false};
+        }
+        if (st.status.isolated) {
+            return {text: "当前工作空间为恢复副本，已自动阻断 OSS 双向同步。", isError: false};
+        }
+        if (st.blocked?.length) {
+            return {text: `发现 ${st.blocked.length} 个账本同行冲突，已暂停自动同步，请在下方选择采用版本。`, isError: false};
+        }
+        if (st.running) {
+            return {text: st.trigger === "auto" ? "正在自动双向同步阿里云 OSS……" : "正在执行阿里云 OSS 双向同步，请稍候……", isError: false};
+        }
+        if (st.lastError) {
+            return {text: `上次 OSS 同步失败（${formatWhen(st.lastAttemptAt, "未知时间")}）：${st.lastError}`, isError: true};
+        }
+        if (!st.autoEnabled) {
+            const last = st.lastSuccessAt ? `；上次同步 ${formatWhen(st.lastSuccessAt, "未知时间")}` : "";
+            return {text: `OSS 自动双向同步已关闭${last}（可随时勾选开启或点击「立即云端同步」）。`, isError: false};
+        }
+        if (st.wifiPaused) {
+            return {text: "当前非 Wi-Fi 网络，已按设置暂停自动同步（可手动点击「立即云端同步」）。", isError: false};
+        }
+        if (st.lastSuccessAt) {
+            return {text: `上次同步 ${formatWhen(st.lastSuccessAt, "刚刚")}：${st.lastSummary || "已完成。"}`, isError: false};
+        }
+        return {text: "OSS 自动双向同步已开启，将在应用启动、切回、网络恢复及前台每 90 秒低开销检测更新。", isError: false};
+    };
+
+    let unsubOSSSync = () => {};
+    const renderOSSSync = (st: TOSSSyncState) => {
+        if (!block.isConnected) {
+            unsubOSSSync();
+            return;
+        }
+        const info = describeOSSSyncStatus(st);
+        ossSyncStatusEl.textContent = info.text;
+        ossSyncStatusEl.classList.toggle("ft__error", info.isError);
+        ossAutoToggle.checked = st.autoEnabled;
+        ossWifiToggle.checked = st.wifiOnly;
+        const unlocked = Boolean(st.status?.vaultUnlocked) && !st.status?.isolated;
+        ossAutoToggle.disabled = !unlocked && !st.autoEnabled;
+        ossSyncNowBtn.disabled = st.running || !unlocked;
+        ossSyncNowBtn.textContent = st.running ? "正在同步……" : "立即云端同步";
+        renderOSSConflicts(st);
+        void loadOSSRecoveries(st.blocked);
+    };
+
+    unsubOSSSync = subscribeYouthOSSSync(renderOSSSync);
+    renderOSSSync(getYouthOSSSyncState());
+    void refreshYouthOSSSyncStatus();
+
+    ossAutoToggle.addEventListener("change", () => {
+        setYouthOSSAutoEnabled(ossAutoToggle.checked);
+    });
+    ossWifiToggle.addEventListener("change", () => {
+        setYouthOSSWifiOnly(ossWifiToggle.checked);
+    });
+    ossSyncNowBtn.addEventListener("click", () => {
+        ossChosen = {};
+        ossConflictArea.innerHTML = "";
+        void runYouthOSSSync("manual");
+    });
+    ossConflictArea.addEventListener("click", (event) => {
+        const target = (event.target as HTMLElement).closest<HTMLElement>("[data-youth-oss-choice]");
+        const st = getYouthOSSSyncState();
+        if (!target || st.running) {
+            return;
+        }
+        const index = Number(target.dataset.youthOssIndex);
+        const conflict = st.blocked?.[index];
+        if (!conflict) {
+            return;
+        }
+        ossChosen[conflict.Ticket] = target.dataset.youthOssChoice as string;
+        renderOSSSync(st);
+        if (st.blocked!.every((item) => ossChosen[item.Ticket])) {
+            const decisions = st.blocked!.map((item) => `${ossChosen[item.Ticket]}:${item.Ticket}`);
+            ossChosen = {};
+            void runYouthOSSSync("manual", decisions);
+        }
+    });
 
     const collectConfigPayload = () => ({
         region: regionInput.value.trim(),
@@ -603,6 +815,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         } finally {
             actionBusy = false;
             await refreshStatus();
+            await refreshYouthOSSSyncStatus();
         }
     });
 
@@ -699,6 +912,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
                 } finally {
                     actionBusy = false;
                     await refreshStatus();
+                    await refreshYouthOSSSyncStatus();
                 }
             },
         });
@@ -806,12 +1020,36 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     <div class="fn__none" id="youthCloudIsolationBanner">
         <div class="fn__flex">
             <div class="fn__flex-1">
-                <b class="ft__error">恢复副本局域网同步隔离中</b>
+                <b class="ft__error">恢复副本同步隔离中</b>
                 <div class="b3-label__text ft__breakword" id="youthCloudIsolationText"></div>
             </div>
             <div class="fn__space"></div>
-            <button class="b3-button b3-button--outline fn__flex-center" id="youthCloudClearIsolationBtn">解除局域网隔离</button>
+            <button class="b3-button b3-button--outline fn__flex-center" id="youthCloudClearIsolationBtn">解除同步隔离</button>
         </div>
+        <div class="fn__hr"></div>
+    </div>
+    <div id="youthOSSSyncSection">
+        <div class="fn__flex">
+            <div class="fn__flex-1">
+                <b>阿里云 OSS 自动双向同步（电脑 ↔ 手机）</b>
+                <div class="b3-label__text ft__breakword" id="youthOSSSyncStatus" role="status">正在检查阿里云 OSS 双向同步状态……</div>
+                <div class="fn__hr--small"></div>
+                <label class="fn__flex fn__flex-center">
+                    <input class="b3-switch" id="youthOSSAutoEnabled" type="checkbox">
+                    <div class="fn__space"></div>
+                    <span class="b3-label__text">启用 OSS 自动双向同步（支持笔记、图片与账本按行自动合并，无删除权限即可安全并发）</span>
+                </label>
+                <div class="fn__hr--small"></div>
+                <label class="fn__flex fn__flex-center fn__none" id="youthOSSWifiOnlyRow">
+                    <input class="b3-switch" id="youthOSSWifiOnly" type="checkbox" checked>
+                    <div class="fn__space"></div>
+                    <span class="b3-label__text">仅在 Wi-Fi 下自动同步（手动点击「立即云端同步」不受限）</span>
+                </label>
+            </div>
+            <div class="fn__space"></div>
+            <button class="b3-button fn__flex-center" id="youthOSSSyncNowBtn" disabled>立即云端同步</button>
+        </div>
+        <div id="youthOSSSyncConflicts"></div>
         <div class="fn__hr"></div>
     </div>
     <div class="fn__flex">

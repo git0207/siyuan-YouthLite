@@ -89,3 +89,24 @@ var youthCloudBackupClearIsolation = contractHandler(apicontract.YouthCloudBacku
 	}
 	return apicontract.Success(model.CloudBackupClearLANIsolationDesktop(request.Confirm))
 })
+
+var youthOSSSyncStatus = contractHandler(apicontract.YouthOSSSyncStatus, func(c *gin.Context, request apicontract.EmptyRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端同步"}`)
+	}
+	return apicontract.Success(model.OSSSyncStatusDesktop())
+})
+
+var youthOSSSyncRun = contractHandler(apicontract.YouthOSSSyncRun, func(c *gin.Context, request apicontract.YouthOSSSyncRunRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"Error":"仅允许在本机执行云端同步"}`)
+	}
+	return apicontract.Success(model.OSSSyncRunDesktop(request.DecisionsJSON))
+})
+
+var youthOSSSyncReadRecovery = contractHandler(apicontract.YouthOSSSyncReadRecovery, func(c *gin.Context, request apicontract.YouthOSSSyncReadRecoveryRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"Error":"仅允许在本机查看同步冲突备份"}`)
+	}
+	return apicontract.Success(model.OSSSyncReadRecoveryDesktop(request.Ticket))
+})

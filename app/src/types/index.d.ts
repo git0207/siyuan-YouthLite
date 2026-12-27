@@ -68,6 +68,7 @@ interface Window {
     handleOIDCCallback?: (callbackURL: string) => void;
     handleOIDCAuthError?: (message: string) => void;
     __youthLanSyncResolve?: (reqId: string, payload: string) => void;
+    __youthOSSSyncResolve?: (reqId: string, payload: string) => void;
     __youthCloudBackupResolve?: (reqId: string, payload: string) => void;
     DOMPurify: {
         sanitize(dirty: string, options?: any): string;
@@ -249,6 +250,9 @@ interface Window {
         cloudBackupRestoreStart?(deviceID: string, snapshotID: string, passphrase: string, recoveryKey: string): string
         cloudBackupClearIsolation?(confirm: boolean): string
         cloudBackupExportRecovery?(): string
+        ossSyncStatus?(): string
+        ossSyncWorkspaceAsync?(reqId: string, decisionsJson: string): void
+        ossSyncReadRecovery?(ticket: string): string
     };
     JSHarmony: {
         openMarkdownEditor?(): void

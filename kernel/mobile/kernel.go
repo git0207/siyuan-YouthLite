@@ -183,6 +183,21 @@ func CloudBackupFormatRecoveryKey(repoID, masterKeyBase64 string) string {
 	return model.CloudBackupFormatRecoveryKeyMobile(repoID, masterKeyBase64)
 }
 
+// OSSSyncStatus 返回移动端阿里云 OSS 双向同步就绪状态与本地序列进度 JSON（不发起网络请求）。
+func OSSSyncStatus(publicConfigJSON string) string {
+	return model.OSSSyncStatusMobile(publicConfigJSON)
+}
+
+// OSSSyncWorkspace 在移动端内核内执行一次阿里云 OSS 加密双向同步与账本按行合并。
+func OSSSyncWorkspace(configJSON, decisionsJSON string) string {
+	return model.OSSSyncRunMobile(configJSON, decisionsJSON)
+}
+
+// OSSSyncReadRecovery 返回移动端 OSS 双向同步账本冲突的三份 JSON 备份供界面逐字段对比。
+func OSSSyncReadRecovery(ticket string) string {
+	return model.OSSSyncReadRecoveryMobile(ticket)
+}
+
 // UpdateLocalIPs 更新原生容器提供的局域网地址并刷新局域网同步服务。
 func UpdateLocalIPs(localIPs string) {
 	util.SetLocalIPs(strings.Split(localIPs, ","))

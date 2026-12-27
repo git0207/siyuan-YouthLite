@@ -47,3 +47,13 @@ type YouthCloudBackupRestoreRequest struct {
 type YouthCloudBackupClearIsolationRequest struct {
 	Confirm bool `json:"confirm"`
 }
+
+// YouthOSSSyncRunRequest 在桌面端触发一次阿里云 OSS 加密双向同步（可附带冲突账本裁决列表 JSON）。
+type YouthOSSSyncRunRequest struct {
+	DecisionsJSON string `json:"decisionsJson,omitempty" api:"optional"`
+}
+
+// YouthOSSSyncReadRecoveryRequest 读取指定冲突票据对应的三版本账本备份。
+type YouthOSSSyncReadRecoveryRequest struct {
+	Ticket string `json:"ticket"`
+}

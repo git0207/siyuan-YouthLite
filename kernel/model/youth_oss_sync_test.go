@@ -382,3 +382,29 @@ func TestStep30LiveOSSBidirectionalSyncAndZeroPlaintext(t *testing.T) {
 	}
 	t.Logf("LIVE_P30_AUDIT objects=%d head_seq=%d delete_calls=%d plaintext_leaks=0", len(items), rSeq, syncStore.deleteCalls.Load())
 }
+
+func TestStep31OSSSyncDesktopAndMobileServiceStatus(t *testing.T) {
+	if !backuprepo.LocalSecretProtectionSupported() {
+		t.Skip("Windows DPAPI required")
+	}
+	resetCloudBackupTestState(t)
+	t.Cleanup(func() { resetCloudBackupTestState(t) })
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+
+	rawSt := OSSSyncStatusDesktop()
+	var st OSSSyncStatusInfo
+	if err := json.Unmarshal([]byte(rawSt), &st); err != nil || !st.OK || st.VaultUnlocked {
+		t.Fatalf("expected unconfigured desktop OSS sync status, got %s err=%v", rawSt, err)
+	}
+	if resp := OSSSyncRunDesktop("[]"); !strings.Contains(resp, "解锁仓库") {
+		t.Fatalf("expected locked vault error from OSSSyncRunDesktop, got %s", resp)
+	}
+	if resp := OSSSyncReadRecoveryDesktop("bad-ticket"); !strings.Contains(resp, "invalid") {
+		t.Fatalf("expected invalid ticket rejection, got %s", resp)
+	}
+	mStRaw := OSSSyncStatusMobile(`{"region":"cn-chengdu","bucket":"demo-bucket","repoID":"r31","hasCredentials":true,"vaultUnlocked":true}`)
+	var mSt OSSSyncStatusInfo
+	if err := json.Unmarshal([]byte(mStRaw), &mSt); err != nil || !mSt.OK || !mSt.VaultUnlocked || mSt.RepoID != "r31" {
+		t.Fatalf("unexpected mobile OSS sync status: %s err=%v", mStRaw, err)
+	}
+}

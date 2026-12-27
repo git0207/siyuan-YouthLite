@@ -47,6 +47,7 @@ import {
 import {progressLoading} from "./dialog/progress";
 import {syncCheckoutProgress} from "./sync/checkoutProgress";
 import {startYouthLanAutoSync} from "./sync/youthLanAuto";
+import {startYouthOSSAutoSync} from "./sync/youthOSSAuto";
 import {initMessage, showMessage} from "./dialog/message";
 import {getAllModels, getAllTabs} from "./layout/getAll";
 import {getLocalStorage, isChromeBrowser, isInMobileApp, isIOSDevice} from "./protyle/util/compatibility";
@@ -393,6 +394,7 @@ export class App {
                     mainWs.flushMainMessages();
                     bootSync();
                     startYouthLanAutoSync();
+                    startYouthOSSAutoSync();
                     exitAfterSettingsReset();
                     completeStartup();
                 }), reportStartupError);

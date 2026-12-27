@@ -3266,6 +3266,10 @@ export type YouthLanServiceRequestInput = { "action": string; "adapter": string;
 
 export type YouthLanSyncRequestInput = { "decisionsJson": string; };
 
+export type YouthOSSSyncReadRecoveryRequestInput = { "ticket": string; };
+
+export type YouthOSSSyncRunRequestInput = { "decisionsJson"?: string; };
+
 export type ZipRequestInput = { "path": string; "zipPath": string; };
 
 export interface APIGETRoutes {
@@ -9910,6 +9914,36 @@ export interface APIPOSTRoutes {
     };
     "/api/sync/youthLanSync": {
         request: YouthLanSyncRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 读取桌面端 OSS 双向同步账本冲突的 base/local/remote 三份备份。
+     */
+    "/api/sync/youthOSSSyncReadRecovery": {
+        request: YouthOSSSyncReadRecoveryRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 在桌面端执行一次阿里云 OSS 加密双向同步与账本按行合并。
+     */
+    "/api/sync/youthOSSSyncRun": {
+        request: YouthOSSSyncRunRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 返回桌面端阿里云 OSS 双向同步的就绪状态与本地序列号（不发起网络请求）。
+     */
+    "/api/sync/youthOSSSyncStatus": {
+        request: EmptyRequestInput;
         response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */

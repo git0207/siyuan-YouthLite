@@ -88,6 +88,7 @@ import {scrollInputIntoView} from "./util/visibleViewport";
 import {installPluginStorageFetchAppId} from "../util/fetchAppId";
 import {initMobileWithLoading} from "./util/startup";
 import {startYouthLanAutoSync} from "../sync/youthLanAuto";
+import {startYouthOSSAutoSync} from "../sync/youthOSSAuto";
 
 const startupRequestFailed = (response: IWebSocketData) => reportStartupError(new Error(response.msg || String(response.code)));
 
@@ -283,6 +284,7 @@ class App {
                             mainWs.flushMainMessages();
                             bootSync();
                             startYouthLanAutoSync();
+                            startYouthOSSAutoSync();
                             completeStartup();
                             fetchPost("/api/setting/getCloudUser", {});
                         }), undefined, startupRequestFailed);
