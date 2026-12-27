@@ -26,6 +26,39 @@ import (
 	"time"
 )
 
+func TestOSSListVaultIDs(t *testing.T) {
+	const prefix = "test/youthlite-backup/"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			if r.URL.Path != "/mock-bucket/"+prefix+"repo-real/config/vault.json" {
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		q := r.URL.Query()
+		if r.Method != http.MethodGet || q.Get("prefix") != prefix || q.Get("delimiter") != "/" {
+			t.Errorf("unexpected request %v", r.URL)
+			w.WriteHeader(400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		if q.Get("continuation-token") == "" {
+			fmt.Fprintf(w, "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken><CommonPrefixes><Prefix>%srepo-empty/</Prefix></CommonPrefixes></ListBucketResult>", prefix)
+		} else {
+			fmt.Fprintf(w, "<ListBucketResult><IsTruncated>false</IsTruncated><CommonPrefixes><Prefix>%srepo-real/</Prefix></CommonPrefixes></ListBucketResult>", prefix)
+		}
+	}))
+	defer srv.Close()
+	store, err := NewOSSStore(OSSConfig{Region: "cn-chengdu", Endpoint: srv.URL, Bucket: "mock-bucket", AccessKeyID: "mock-ak", AccessKeySecret: "mock-sk", KeyPrefix: "test", UsePathStyle: true, AllowInsecureHTTP: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := store.ListVaultIDs(context.Background())
+	if err != nil || len(ids) != 1 || ids[0] != "repo-real" {
+		t.Fatalf("vaults %v, err %v", ids, err)
+	}
+}
+
 func TestOSSStoreConfigValidation(t *testing.T) {
 	if _, err := NewOSSStore(OSSConfig{
 		Region:          "cn-chengdu",

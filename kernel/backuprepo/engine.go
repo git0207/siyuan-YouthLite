@@ -6,6 +6,7 @@ package backuprepo
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -209,9 +210,26 @@ func NewEngine(opts EngineOptions) (*Engine, error) {
 	return &Engine{opts: opts}, nil
 }
 
-// BackupRootDir 返回工作空间内独立备份根目录 <workspace>/backup-repo。
+// LocalVaultDir 为其他仓库隔离索引与状态，原仓库继续使用原目录，切回时可恢复各自的基线。
+func LocalVaultDir(root, statePath, repoID string) string {
+	var st struct{ RepoID string }
+	raw, err := os.ReadFile(filepath.Join(root, statePath))
+	if err == nil && json.Unmarshal(raw, &st) == nil && st.RepoID == repoID {
+		return root
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		if _, err = os.Stat(filepath.Join(root, "binding")); errors.Is(err, os.ErrNotExist) {
+			if _, err = os.Stat(filepath.Join(root, "vaults")); errors.Is(err, os.ErrNotExist) {
+				return root
+			}
+		}
+	}
+	return filepath.Join(root, "vaults", fmt.Sprintf("%x", sha256.Sum256([]byte(repoID))))
+}
+
+// BackupRootDir 返回当前仓库的独立备份根目录。
 func (e *Engine) BackupRootDir() string {
-	return filepath.Join(e.opts.WorkspaceDir, "backup-repo")
+	return LocalVaultDir(filepath.Join(e.opts.WorkspaceDir, "backup-repo"), "state/state.json", e.opts.RepoID)
 }
 
 // LocalRepoDir 返回独立 Dejavu 仓库路径 <workspace>/backup-repo/repo。

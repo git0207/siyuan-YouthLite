@@ -72,11 +72,15 @@ func ossSyncRootDir(workspaceDir string) string {
 	return filepath.Join(workspaceDir, ossSyncRepoDirName)
 }
 
-func readOSSSyncLocalState(workspaceDir string) *OSSSyncLocalState {
+func ossVaultRoot(workspaceDir, repoID string) string {
+	return backuprepo.LocalVaultDir(ossSyncRootDir(workspaceDir), "state.json", repoID)
+}
+
+func readOSSSyncLocalState(workspaceDir, repoID string) *OSSSyncLocalState {
 	if workspaceDir == "" {
 		return nil
 	}
-	raw, err := os.ReadFile(filepath.Join(ossSyncRootDir(workspaceDir), "state.json"))
+	raw, err := os.ReadFile(filepath.Join(ossVaultRoot(workspaceDir, repoID), "state.json"))
 	if err != nil {
 		return nil
 	}
@@ -87,8 +91,7 @@ func readOSSSyncLocalState(workspaceDir string) *OSSSyncLocalState {
 	return &st
 }
 
-func writeOSSSyncLocalState(workspaceDir string, st OSSSyncLocalState) error {
-	root := ossSyncRootDir(workspaceDir)
+func writeOSSSyncLocalState(root string, st OSSSyncLocalState) error {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
@@ -128,14 +131,14 @@ func CheckOSSSyncRemoteUpdate(ctx context.Context, store backuprepo.ObjectStore,
 	if workspaceDir == "" {
 		workspaceDir = util.WorkspaceDir
 	}
-	localSt := readOSSSyncLocalState(workspaceDir)
+	localSt := readOSSSyncLocalState(workspaceDir, repoID)
 	if localSt != nil && localSt.RepoID == repoID {
 		localSeq = localSt.HeadSeq
 	}
 	cloudBackend, err := backuprepo.NewOSSSyncCloud(backuprepo.OSSSyncCloudOptions{
 		Store:          store,
 		RepoID:         repoID,
-		RepoPath:       filepath.Join(ossSyncRootDir(workspaceDir), "repo"),
+		RepoPath:       filepath.Join(ossVaultRoot(workspaceDir, repoID), "repo"),
 		MasterKey:      masterKey,
 		InitialHeadSeq: localSeq,
 	})
@@ -202,9 +205,15 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 	// 与局域网同步保持同一安全边界：不在双端间自动分发可执行插件、挂件、主题、图标与代码片段。
 	ignore = append(ignore, "/plugins/**", "/widgets/**", "/themes/**", "/icons/**", "/storage/petal/**", "/storage/snippets/**")
 
-	root := ossSyncRootDir(wsDir)
+	root := ossVaultRoot(wsDir, opts.RepoID)
 	if err = verifyOSSSyncBinding(root, opts.RepoID, opts.MasterKey); err != nil {
 		return result, err
+	}
+	// 首次同步中断或遇到账本冲突时，也要保留绑定对应的目录。
+	if _, statErr := os.Stat(filepath.Join(root, "state.json")); errors.Is(statErr, os.ErrNotExist) {
+		if err = writeOSSSyncLocalState(root, OSSSyncLocalState{RepoID: opts.RepoID}); err != nil {
+			return result, err
+		}
 	}
 	repoPath := filepath.Join(root, "repo")
 	for _, dir := range []string{dataDir, historyDir, tempDir, repoPath} {
@@ -227,7 +236,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 		}
 	}
 
-	localSt := readOSSSyncLocalState(wsDir)
+	localSt := readOSSSyncLocalState(wsDir, opts.RepoID)
 	initSeq, initIdx := 0, ""
 	if localSt != nil && localSt.RepoID == opts.RepoID {
 		initSeq = localSt.HeadSeq
@@ -324,7 +333,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 				return result, cErr
 			}
 			headSeq, headIdx := cloudBackend.CurrentHead()
-			_ = writeOSSSyncLocalState(wsDir, OSSSyncLocalState{
+			_ = writeOSSSyncLocalState(root, OSSSyncLocalState{
 				RepoID:      opts.RepoID,
 				HeadSeq:     headSeq,
 				HeadIndexID: headIdx,
@@ -349,7 +358,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 		if err != nil {
 			return result, err
 		}
-		plan, err = lanrepo.PrepareLedgers(repo, current, dataDir, root, opts.Decisions)
+		plan, err = lanrepo.PrepareLedgers(repo, current, dataDir, ossSyncRootDir(wsDir), opts.Decisions)
 		if err != nil {
 			return result, err
 		}
@@ -398,7 +407,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 	}
 
 	headSeq, headIdx := cloudBackend.CurrentHead()
-	_ = writeOSSSyncLocalState(wsDir, OSSSyncLocalState{
+	_ = writeOSSSyncLocalState(root, OSSSyncLocalState{
 		RepoID:      opts.RepoID,
 		HeadSeq:     headSeq,
 		HeadIndexID: headIdx,

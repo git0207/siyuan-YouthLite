@@ -339,6 +339,42 @@ func (s *OSSStore) Get(ctx context.Context, key string) ([]byte, error) {
 	return data, nil
 }
 
+// ListVaultIDs 只枚举仓库一级目录并检查配置，避免扫描全部加密分块。
+func (s *OSSStore) ListVaultIDs(ctx context.Context) ([]string, error) {
+	prefix, err := s.remotePrefix(CloudRootPrefix + "/")
+	if err != nil {
+		return nil, err
+	}
+	p := s.client.NewListObjectsV2Paginator(&oss.ListObjectsV2Request{
+		Bucket: oss.Ptr(s.bucket), Prefix: oss.Ptr(prefix), Delimiter: oss.Ptr("/"),
+	})
+	var ids []string
+	for p.HasNext() {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, classifyOSSError("List", prefix, err)
+		}
+		for _, dir := range page.CommonPrefixes {
+			if dir.Prefix == nil {
+				continue
+			}
+			id := strings.TrimSuffix(strings.TrimPrefix(*dir.Prefix, prefix), "/")
+			key, err := VaultConfigKey(id)
+			if err != nil {
+				continue
+			}
+			ok, err := s.Exists(ctx, key)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids, nil
+}
+
 func (s *OSSStore) List(ctx context.Context, prefix string) ([]ObjectMeta, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, classifyOSSError("List", prefix, err)

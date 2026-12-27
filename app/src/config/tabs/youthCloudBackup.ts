@@ -9,6 +9,8 @@ import {confirmDialog} from "../../dialog/confirmDialog";
 import {escapeHtml} from "../../util/escape";
 import type {TLANConflict, TLANRecovery, TLedgerColumn} from "../../sync/youthLanAuto";
 import {
+    beginYouthOSSConfigure,
+    endYouthOSSConfigure,
     getYouthOSSSyncState,
     readYouthOSSSyncRecovery,
     refreshYouthOSSSyncStatus,
@@ -118,6 +120,7 @@ type CloudBackupRunSummary = {
 };
 
 type CloudBackupStatus = {
+    repoIDs?: string[];
     ok: boolean;
     supported: boolean;
     configured: boolean;
@@ -452,6 +455,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const akInput = block.querySelector<HTMLInputElement>("#youthCloudAK");
     const skInput = block.querySelector<HTMLInputElement>("#youthCloudSK");
     const prefixInput = block.querySelector<HTMLInputElement>("#youthCloudPrefix");
+    const repoSelect = block.querySelector<HTMLSelectElement>("#youthCloudRepoSelect");
     const repoIDInput = block.querySelector<HTMLInputElement>("#youthCloudRepoID");
     const passInput = block.querySelector<HTMLInputElement>("#youthCloudPassphrase");
     const testBtn = block.querySelector<HTMLButtonElement>("#youthCloudTestBtn");
@@ -464,7 +468,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
 
     if (!isolationBanner || !isolationText || !clearIsolationBtn || !ossSyncStatusEl || !ossAutoToggle || !ossWifiRow ||
         !ossWifiToggle || !ossSyncNowBtn || !ossConflictArea || !statusEl || !detailEl || !restoreStatusEl ||
-        !regionInput || !endpointInput || !bucketInput || !akInput || !skInput || !prefixInput || !repoIDInput ||
+        !regionInput || !endpointInput || !bucketInput || !akInput || !skInput || !prefixInput || !repoIDInput || !repoSelect ||
         !passInput || !testBtn || !saveBtn || !backupBtn || !exportBtn || !filterSelect || !refreshHistoryBtn || !historyListEl) {
         return;
     }
@@ -767,6 +771,27 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
     };
 
+    const showRepositories = (ids: string[]) => {
+        repoSelect.replaceChildren(new Option("选择已有仓库（" + ids.length + " 个）", ""));
+        for (const id of ids) {
+            repoSelect.add(new Option(id === latestState?.config?.repoID ? id + "（当前）" : id, id));
+        }
+        repoSelect.classList.toggle("fn__none", !ids.length);
+        if (ids.length === 1 && !repoIDInput.value.trim()) {
+            repoIDInput.value = ids[0];
+        }
+        repoSelect.value = repoIDInput.value.trim();
+    };
+    repoSelect.addEventListener("change", () => {
+        repoIDInput.value = repoSelect.value;
+    });
+    repoIDInput.addEventListener("input", () => {
+        repoSelect.value = repoIDInput.value.trim();
+    });
+    for (const field of [regionInput, endpointInput, bucketInput, prefixInput, akInput, skInput]) {
+        field.addEventListener("input", () => showRepositories([]));
+    }
+
     testBtn.addEventListener("click", async () => {
         if (actionBusy) {
             return;
@@ -776,11 +801,14 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             render(latestState);
         }
         try {
+            showRepositories([]);
             const res = await bridge.test(collectConfigPayload());
             if (!res.ok) {
                 showMessage(res.error || "连接测试失败", 6000, "error");
             } else {
-                showMessage(res.message || "连接成功");
+                const ids = res.repoIDs || [];
+                showRepositories(ids);
+                showMessage(ids.length ? `连接成功，找到 ${ids.length} 个仓库。` : "连接成功，当前前缀下未找到仓库。");
             }
         } catch (error) {
             showMessage(`连接测试失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
@@ -790,19 +818,28 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
     });
 
-    saveBtn.addEventListener("click", async () => {
-        if (actionBusy) {
+    const saveConfig = async (payload: ReturnType<typeof collectConfigPayload>) => {
+        if (actionBusy || historyBusy || !beginYouthOSSConfigure()) {
+            showMessage("正在读取历史或执行同步，请稍后再保存。");
             return;
         }
         actionBusy = true;
+        let switched = false;
         if (latestState) {
             render(latestState);
         }
         try {
-            const res = await bridge.configure(collectConfigPayload());
+            const res = await bridge.configure(payload);
             if (!res.ok) {
+                if (res.repoIDs?.length) {
+                    showRepositories(res.repoIDs);
+                }
                 showMessage(res.error || "保存配置失败", 6000, "error");
             } else {
+                switched = latestState?.config?.repoID !== res.config?.repoID;
+                snapshots = [];
+                ossChosen = {};
+                showRepositories([]);
                 akInput.value = "";
                 skInput.value = "";
                 passInput.value = "";
@@ -813,10 +850,32 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         } catch (error) {
             showMessage(`保存配置失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
         } finally {
+            endYouthOSSConfigure(switched);
             actionBusy = false;
             await refreshStatus();
             await refreshYouthOSSSyncStatus();
         }
+    };
+
+    saveBtn.addEventListener("click", () => {
+        const payload = collectConfigPayload();
+        const current = latestState?.config?.repoID;
+        if (current && payload.repoID && current !== payload.repoID) {
+            if (!payload.passphrase) {
+                showMessage("请输入目标仓库的恢复密码。", 6000, "error");
+                return;
+            }
+            confirmDialog({
+                title: "切换云端仓库",
+                text: `将从 ${escapeHtml(current)} 切换到 ${escapeHtml(payload.repoID)}。本机笔记会保留，后续同步会将本机数据与目标仓库合并。若已开启自动同步，切换后会继续自动同步。`,
+                confirmLabel: "解锁并切换",
+                confirm: async () => {
+                    await saveConfig(payload);
+                },
+            });
+            return;
+        }
+        void saveConfig(payload);
     });
 
     backupBtn.addEventListener("click", async () => {
@@ -1080,13 +1139,15 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     <div class="fn__flex">
         <input class="b3-text-field fn__flex-1" id="youthCloudPassphrase" type="password" autocomplete="off" placeholder="备份恢复密码（用于封装/解锁主密钥）">
         <div class="fn__space"></div>
-        <input class="b3-text-field fn__flex-1" id="youthCloudRepoID" placeholder="仓库 ID（首次留空自动生成，接入旧仓库时填写）">
-        <div class="fn__space"></div>
         <input class="b3-text-field fn__flex-1" id="youthCloudPrefix" placeholder="可选前缀（正式留空，测试填 youthlite-backup-test）">
     </div>
     <div class="fn__hr"></div>
+    <input class="b3-text-field fn__block" id="youthCloudRepoID" placeholder="仓库 ID（留空自动查找）">
+    <select class="b3-select fn__block fn__none" id="youthCloudRepoSelect" aria-label="选择已有云端仓库"></select>
+    <div class="b3-label__text">双端请使用同一仓库 ID。留空时自动查找，发现多个仓库时请先选择。首次使用且没有仓库时才会自动创建。</div>
+    <div class="fn__hr"></div>
     <div class="fn__flex">
-        <button class="b3-button b3-button--outline" id="youthCloudTestBtn" disabled>测试连接</button>
+        <button class="b3-button b3-button--outline" id="youthCloudTestBtn" disabled>查找仓库</button>
         <div class="fn__space"></div>
         <button class="b3-button b3-button--outline" id="youthCloudSaveBtn" disabled>保存并初始化 / 解锁</button>
         <div class="fn__space"></div>

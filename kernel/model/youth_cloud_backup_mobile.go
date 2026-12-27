@@ -19,6 +19,7 @@ import (
 
 // MobileCloudBackupConfig 由 Android 原生层（Keystore 解密后）在单次调用时传入内存，Go 层不落盘保存明文凭据。
 type MobileCloudBackupConfig struct {
+	PreviousRepoID  string `json:"previousRepoID,omitempty"`
 	Region          string `json:"region"`
 	Endpoint        string `json:"endpoint"`
 	Bucket          string `json:"bucket"`
@@ -146,15 +147,7 @@ func CloudBackupTestMobile(configJSON string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if checker, ok := store.(cloudBackupConnChecker); ok {
-		err = checker.CheckConnection(ctx, "")
-	} else {
-		_, err = store.List(ctx, "")
-	}
-	if err != nil {
-		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "连接测试失败：" + err.Error()})
-	}
-	return cloudBackupJSON(CloudBackupStatus{OK: true, Supported: true, Message: "连接成功，OSS 凭据与权限校验通过。"})
+	return cloudBackupJSON(discoverCloudVaults(ctx, store))
 }
 
 // CloudBackupConfigureMobile 验证 OSS 连接并初始化或解锁云端加密仓库，返回待 Keystore 加密保存的 RepoID 与主密钥。
@@ -191,10 +184,9 @@ func CloudBackupConfigureMobile(configJSON string) string {
 	passphrase := cfg.Passphrase
 	recoveryKey := strings.TrimSpace(cfg.RecoveryKey)
 	existingMK, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(cfg.MasterKeyBase64))
-	createdNewVault := false
 
 	// 如果已有合法主密钥且未提供新密码/恢复密钥，核对云端 vault.json 后保留主密钥。
-	if passphrase == "" && recoveryKey == "" && len(existingMK) == backuprepo.MasterKeySize && backuprepo.IsValidSafeID(repoID) {
+	if passphrase == "" && recoveryKey == "" && cfg.PreviousRepoID == repoID && len(existingMK) == backuprepo.MasterKeySize && backuprepo.IsValidSafeID(repoID) {
 		vaultCfg, loadErr := backuprepo.LoadVaultConfig(ctx, store, repoID)
 		if loadErr != nil {
 			return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "读取云端仓库配置失败：" + loadErr.Error()})
@@ -212,48 +204,11 @@ func CloudBackupConfigureMobile(configJSON string) string {
 		})
 	}
 
-	if passphrase == "" && recoveryKey == "" {
-		return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "首次初始化或解锁仓库时请输入备份恢复密码或离线恢复密钥"})
+	repoID, masterKey, result := openCloudVault(ctx, store, repoID, cfg.PreviousRepoID, passphrase, recoveryKey)
+	if !result.OK {
+		return cloudBackupJSON(result)
 	}
-	if repoID == "" {
-		if recoveryKey != "" {
-			var bundle backuprepo.OfflineRecoveryBundle
-			if uErr := json.Unmarshal([]byte(recoveryKey), &bundle); uErr == nil && backuprepo.IsValidSafeID(bundle.RepoID) {
-				repoID = bundle.RepoID
-			}
-		}
-		if repoID == "" {
-			repoID, err = backuprepo.NewRepoID()
-			if err != nil {
-				return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "生成仓库 ID 失败：" + err.Error()})
-			}
-		}
-	}
-
-	var masterKey []byte
-	vaultCfg, loadErr := backuprepo.LoadVaultConfig(ctx, store, repoID)
-	switch {
-	case loadErr == nil:
-		if recoveryKey != "" {
-			masterKey, err = backuprepo.UnlockWithRecoveryKey(vaultCfg, recoveryKey)
-		} else {
-			masterKey, err = backuprepo.UnlockWithPassphrase(vaultCfg, passphrase)
-		}
-		if err != nil {
-			return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "解锁云端仓库失败，请检查恢复密码或离线恢复密钥"})
-		}
-	case errors.Is(loadErr, backuprepo.ErrNotFound):
-		if passphrase == "" {
-			return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "云端尚无该仓库，创建新加密仓库必须设置恢复密码"})
-		}
-		_, masterKey, _, err = backuprepo.InitCloudVault(ctx, store, repoID, passphrase, cloudBackupKDFParams())
-		if err != nil {
-			return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "初始化云端加密仓库失败：" + err.Error()})
-		}
-		createdNewVault = true
-	default:
-		return cloudBackupJSON(MobileCloudBackupConfigureResult{OK: false, Error: "读取云端仓库配置失败：" + loadErr.Error()})
-	}
+	createdNewVault := result.CreatedNewVault
 
 	msg := "云端加密仓库配置已保存并解锁。"
 	if createdNewVault {

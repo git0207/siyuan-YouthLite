@@ -7,6 +7,8 @@ import {ModuleKind, transpileModule} from "typescript";
 
 type Timer = {fn: () => void; delay: number};
 type OSSAUTO = {
+    beginYouthOSSConfigure: () => boolean;
+    endYouthOSSConfigure: (switched: boolean) => void;
     startYouthOSSAutoSync: () => void;
     runYouthOSSSync: (trigger: "auto" | "manual", decisions?: string[]) => Promise<any>;
     refreshYouthOSSSyncStatus: () => Promise<any>;
@@ -209,6 +211,20 @@ test("isolated restored workspace skips automatic OSS sync", async () => {
     env.exports.startYouthOSSAutoSync();
     await env.nextTimer();
     assert.equal(env.syncCalls.length, 0);
+});
+
+test("switching vaults pauses sync and clears only the previous vault state on success", async () => {
+    const env = loadModule({syncResults: [blocked]});
+    const api = env.exports;
+    await api.runYouthOSSSync("manual");
+    assert.equal(api.beginYouthOSSConfigure(), true);
+    assert.equal(await api.runYouthOSSSync("auto"), null);
+    api.endYouthOSSConfigure(false);
+    assert.equal(api.getYouthOSSSyncState().blocked[0].Ticket, ticket);
+    assert.equal(api.beginYouthOSSConfigure(), true);
+    api.endYouthOSSConfigure(true);
+    assert.equal(api.getYouthOSSSyncState().blocked, undefined);
+    assert.equal(api.getYouthOSSSyncState().headSeq, undefined);
 });
 
 test("desktop bridge calls local kernel HTTP endpoints", async () => {

@@ -65,6 +65,7 @@ const MAX_RETRY_DELAY_MS = 10 * 60_000;
 
 const listeners = new Set<(state: TOSSSyncState) => void>();
 let started = false;
+let configuring = false;
 let timer: number | undefined;
 let lastNotifiedError = "";
 let lastNotifiedBlocked = "";
@@ -214,6 +215,29 @@ const desktopBridge: TOSSSyncBridge = {
 
 export const getYouthOSSSyncBridge = (): TOSSSyncBridge => mobileBridge() || desktopBridge;
 
+export const beginYouthOSSConfigure = () => {
+    if (state.running || configuring) {
+        return false;
+    }
+    configuring = true;
+    return true;
+};
+
+export const endYouthOSSConfigure = (switched: boolean) => {
+    configuring = false;
+    if (switched) {
+        lastNotifiedBlocked = "";
+        lastNotifiedError = "";
+        publish({
+            status: undefined, statusChecked: false, blocked: undefined,
+            headSeq: undefined, lastSuccessAt: undefined, lastSummary: undefined,
+            lastError: undefined, consecutiveFailures: 0, nextAttemptAt: undefined,
+        });
+        persistState();
+        scheduleNext();
+    }
+};
+
 export const refreshYouthOSSSyncStatus = async () => {
     try {
         const info = await getYouthOSSSyncBridge().status();
@@ -325,7 +349,7 @@ const applyFailure = (trigger: TOSSSyncTrigger, error: string) => {
 };
 
 export const runYouthOSSSync = async (trigger: TOSSSyncTrigger, decisions: string[] = []): Promise<TOSSSyncResult | null> => {
-    if (state.running) {
+    if (state.running || configuring) {
         return null;
     }
     state = {
@@ -434,7 +458,7 @@ const autoCycle = async () => {
     if (document.visibilityState === "hidden") {
         return;
     }
-    if (state.running) {
+    if (state.running || configuring) {
         scheduleNext(5000);
         return;
     }

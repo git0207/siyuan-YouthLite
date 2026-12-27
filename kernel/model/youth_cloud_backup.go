@@ -70,6 +70,7 @@ type CloudBackupSnapshotsResponse struct {
 
 // CloudBackupStatus 是返回给桌面设置页的安全状态视图，绝不包含任何明文密钥或密码。
 type CloudBackupStatus struct {
+	RepoIDs                 []string                       `json:"repoIDs,omitempty"`
 	OK                      bool                           `json:"ok"`
 	Supported               bool                           `json:"supported"`
 	Configured              bool                           `json:"configured"`
@@ -193,7 +194,7 @@ func readLocalWorkspaceBackupState(repoID string) *backuprepo.LocalBackupState {
 	if util.WorkspaceDir == "" {
 		return nil
 	}
-	statePath := filepath.Join(util.WorkspaceDir, "backup-repo", "state", "state.json")
+	statePath := filepath.Join(backuprepo.LocalVaultDir(filepath.Join(util.WorkspaceDir, "backup-repo"), "state/state.json", repoID), "state", "state.json")
 	raw, err := os.ReadFile(statePath)
 	if err != nil {
 		return nil
@@ -288,15 +289,7 @@ func CloudBackupTestConnectionDesktop(req CloudBackupConfigInput) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if checker, ok := store.(cloudBackupConnChecker); ok {
-		err = checker.CheckConnection(ctx, "")
-	} else {
-		_, err = store.List(ctx, "")
-	}
-	if err != nil {
-		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "连接测试失败：" + err.Error()})
-	}
-	return cloudBackupJSON(CloudBackupStatus{OK: true, Supported: true, Message: "连接成功，OSS 凭据与权限校验通过。"})
+	return cloudBackupJSON(discoverCloudVaults(ctx, store))
 }
 
 // CloudBackupConfigureDesktop 使用 DPAPI 保存 OSS 配置，并初始化全新云端加密仓库或解锁已有云端仓库。
@@ -337,59 +330,23 @@ func CloudBackupConfigureDesktop(req CloudBackupConfigInput) string {
 	recoveryKey := strings.TrimSpace(req.RecoveryKey)
 	createdNewVault := false
 
-	// 根据是否提供恢复密码/离线密钥执行初始化或解锁；若已有已解锁主密钥且未更换仓库且未填新密码，保留原主密钥。
-	needVaultAction := passphrase != "" || recoveryKey != "" || !merged.VaultUnlocked || (existing != nil && existing.RepoID != merged.RepoID)
-	if needVaultAction {
-		if passphrase == "" && recoveryKey == "" {
-			return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "首次初始化或切换备份仓库时请输入备份恢复密码或离线恢复密钥"})
+	previous := ""
+	if existing != nil {
+		previous = existing.RepoID
+	}
+	id := strings.TrimSpace(req.RepoID)
+	sameVault := existing != nil && id != "" && id == previous && existing.Bucket == merged.Bucket && existing.KeyPrefix == merged.KeyPrefix
+	if !sameVault || !merged.VaultUnlocked || passphrase != "" || recoveryKey != "" {
+		resolved, mk, result := openCloudVault(ctx, store, id, previous, passphrase, recoveryKey)
+		if !result.OK {
+			return cloudBackupJSON(result)
 		}
-		if merged.RepoID == "" {
-			if recoveryKey != "" {
-				var bundle backuprepo.OfflineRecoveryBundle
-				if uErr := json.Unmarshal([]byte(recoveryKey), &bundle); uErr == nil && backuprepo.IsValidSafeID(bundle.RepoID) {
-					merged.RepoID = bundle.RepoID
-				}
-			}
-			if merged.RepoID == "" {
-				merged.RepoID, err = backuprepo.NewRepoID()
-				if err != nil {
-					return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "生成仓库 ID 失败：" + err.Error()})
-				}
-			}
-		}
-
-		vaultCfg, loadErr := backuprepo.LoadVaultConfig(ctx, store, merged.RepoID)
-		switch {
-		case loadErr == nil:
-			var mk []byte
-			if recoveryKey != "" {
-				mk, err = backuprepo.UnlockWithRecoveryKey(vaultCfg, recoveryKey)
-			} else {
-				mk, err = backuprepo.UnlockWithPassphrase(vaultCfg, passphrase)
-			}
-			if err != nil {
-				return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解锁云端仓库失败，请检查恢复密码或离线恢复密钥"})
-			}
-			if err = merged.SetMasterKey(mk); err != nil {
-				return cloudBackupJSON(CloudBackupStatus{OK: false, Error: err.Error()})
-			}
-		case errors.Is(loadErr, backuprepo.ErrNotFound):
-			if passphrase == "" {
-				return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "云端尚无该仓库，创建新加密仓库必须设置恢复密码"})
-			}
-			_, mk, _, initErr := backuprepo.InitCloudVault(ctx, store, merged.RepoID, passphrase, cloudBackupKDFParams())
-			if initErr != nil {
-				return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "初始化云端加密仓库失败：" + initErr.Error()})
-			}
-			if err = merged.SetMasterKey(mk); err != nil {
-				return cloudBackupJSON(CloudBackupStatus{OK: false, Error: err.Error()})
-			}
-			createdNewVault = true
-		default:
-			return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "读取云端仓库配置失败：" + loadErr.Error()})
+		merged.RepoID = resolved
+		createdNewVault = result.CreatedNewVault
+		if err = merged.SetMasterKey(mk); err != nil {
+			return cloudBackupJSON(CloudBackupStatus{Error: err.Error()})
 		}
 	}
-
 	if err = backuprepo.SaveDesktopConfig(cfgDir, merged); err != nil {
 		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "保存本机 DPAPI 加密配置失败：" + err.Error()})
 	}

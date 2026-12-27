@@ -63,7 +63,7 @@ func OSSSyncStatusDesktop() string {
 		st.VaultUnlocked = st.Configured && cfg.VaultUnlocked
 		st.RepoID = cfg.RepoID
 	}
-	if localSt := readOSSSyncLocalState(util.WorkspaceDir); localSt != nil && localSt.RepoID == st.RepoID && st.RepoID != "" {
+	if localSt := readOSSSyncLocalState(util.WorkspaceDir, st.RepoID); localSt != nil && localSt.RepoID == st.RepoID && st.RepoID != "" {
 		st.HeadSeq = localSt.HeadSeq
 		st.LastSyncAt = localSt.LastSyncAt
 	}
@@ -137,7 +137,7 @@ func OSSSyncStatusMobile(publicConfigJSON string) string {
 		Isolated:      backuprepo.IsLANIsolated(util.WorkspaceDir),
 		RepoID:        pub.RepoID,
 	}
-	if localSt := readOSSSyncLocalState(util.WorkspaceDir); localSt != nil && localSt.RepoID == pub.RepoID {
+	if localSt := readOSSSyncLocalState(util.WorkspaceDir, pub.RepoID); localSt != nil && localSt.RepoID == pub.RepoID {
 		st.HeadSeq = localSt.HeadSeq
 		st.LastSyncAt = localSt.LastSyncAt
 	}
