@@ -243,6 +243,7 @@ interface Window {
         cloudBackupTestAsync?(reqId: string, payloadJson: string): void
         cloudBackupConfigureAsync?(reqId: string, payloadJson: string): void
         cloudBackupStart?(memo: string, fullCheck: boolean, force: boolean): string
+        cloudRetentionAsync?(reqId: string, payload: string): void
         cloudBackupSnapshotsAsync?(reqId: string, deviceFilter: string): void
         cloudBackupRestoreStart?(deviceID: string, snapshotID: string, passphrase: string, recoveryKey: string): string
         cloudBackupClearIsolation?(confirm: boolean): string

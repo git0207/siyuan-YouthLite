@@ -99,6 +99,7 @@ type CloudBackupLANIsolation = {
 };
 
 type CloudBackupRunSummary = {
+    retentionMessage?: string;
     skipped: boolean;
     resumedPending: boolean;
     snapshotID?: string;
@@ -150,6 +151,12 @@ type CloudBackupStatus = {
     createdNewVault?: boolean;
     message?: string;
     error?: string;
+};
+
+type RetentionResponse = {
+    ok: boolean;
+    error?: string;
+    report?: {days: number, count: number, snapshots: number, bytes: number, historyBytes: number};
 };
 
 type CloudBackupSnapshotsResponse = {
@@ -305,6 +312,7 @@ export type CloudBackupBridge = {
     test: (payload: Record<string, any>) => Promise<CloudBackupStatus>;
     configure: (payload: Record<string, any>) => Promise<CloudBackupStatus>;
     start: (memo: string) => Promise<CloudBackupStatus>;
+    retention: (payload: string) => Promise<RetentionResponse>;
     snapshots: (deviceFilter: string) => Promise<CloudBackupSnapshotsResponse>;
     restoreStart: (deviceID: string, snapshotID: string, targetDir: string, passphrase: string, recoveryKey: string) => Promise<CloudBackupStatus>;
     clearIsolation: () => Promise<CloudBackupStatus>;
@@ -323,6 +331,9 @@ export const createCloudBackupBridge = (): CloudBackupBridge => {
                 window.JSAndroid.cloudBackupConfigureAsync(reqId, JSON.stringify(payload));
             }, 60000),
             start: async (memo) => JSON.parse(window.JSAndroid.cloudBackupStart(memo, false, false)) as CloudBackupStatus,
+            retention: (payload) => callAndroidAsync<RetentionResponse>((reqId) => {
+                window.JSAndroid.cloudRetentionAsync(reqId, payload);
+            }, 920000),
             snapshots: (deviceFilter) => callAndroidAsync<CloudBackupSnapshotsResponse>((reqId) => {
                 window.JSAndroid.cloudBackupSnapshotsAsync(reqId, deviceFilter);
             }),
@@ -342,6 +353,7 @@ export const createCloudBackupBridge = (): CloudBackupBridge => {
             fullCheck: false,
             force: false,
         }),
+        retention: (payload) => postJSON<RetentionResponse>("/api/sync/youthCloudRetention", {payload}),
         snapshots: (deviceFilter) => postJSON<CloudBackupSnapshotsResponse>("/api/sync/youthCloudBackupSnapshots", {
             deviceFilter,
         }),
@@ -389,13 +401,14 @@ const describeStatus = (st: CloudBackupStatus, isAndroid: boolean): {text: strin
     }
     if (st.lastResult) {
         const r = st.lastResult;
+        const cleanup = r.retentionMessage ? " · " + r.retentionMessage : "";
         if (r.skipped) {
-            return {text: `最近检查（${formatWhen(r.finishedAt)}）：自上次备份以来无变更，已跳过上传（0 B）。`, isError: false};
+            return {text: `最近检查（${formatWhen(r.finishedAt)}）：自上次备份以来无变更，已跳过上传（0 B）。${cleanup}`, isError: false};
         }
         const prefix = r.resumedPending ? "续传备份成功" : "备份成功";
         const puts = r.requestStats ? ` · 请求 PUT ${r.requestStats.PutCount} / HEAD ${r.requestStats.ExistsCount}` : "";
         return {
-            text: `${prefix}（${formatWhen(r.finishedAt)}）：共 ${r.fileCount} 文件，新增上传 ${formatBytes(r.uploadedBytes)}（上传分块 ${r.uploadedChunks}，去重跳过 ${r.deduplicatedChunks}）${puts}。`,
+            text: `${prefix}（${formatWhen(r.finishedAt)}）：共 ${r.fileCount} 文件，新增上传 ${formatBytes(r.uploadedBytes)}（上传分块 ${r.uploadedChunks}，去重跳过 ${r.deduplicatedChunks}）${puts}。${cleanup}`,
             isError: false,
         };
     }
@@ -483,6 +496,15 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     let latestState: CloudBackupStatus | null = null;
     let snapshots: CloudBackupSnapshotManifest[] = [];
     let historyLoadedOnce = false;
+    const days = block.querySelector<HTMLInputElement>("#youthDays");
+    const count = block.querySelector<HTMLInputElement>("#youthCount");
+    const inspect = block.querySelector<HTMLButtonElement>("#youthInspect");
+    const saveLimits = block.querySelector<HTMLButtonElement>("#youthSaveLimits");
+    const space = block.querySelector<HTMLElement>("#youthSpace");
+    const limitsStatus = block.querySelector<HTMLElement>("#youthLimitsStatus");
+    let policyReady = false;
+    let policyRepo = "";
+
     const bridge = createCloudBackupBridge();
 
     const dailyToggle = block.querySelector<HTMLInputElement>("#youthDailyEnabled");
@@ -693,7 +715,10 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         const taskBusy = actionBusy || Boolean(st.running) || Boolean(st.restoreRunning);
         const curDev = st.currentDeviceID || "";
+        const seen = new Set<string>();
         historyListEl.innerHTML = snapshots.map((snap, idx) => {
+            const canDelete = seen.has(snap.deviceID);
+            seen.add(snap.deviceID);
             const devTag = snap.deviceID === curDev ? " · 当前设备" : "";
             const osLabel = snap.deviceOS ? snap.deviceOS.toUpperCase() : "UNKNOWN";
             const memoLine = snap.memo ? ` · 备注：${escapeHtml(snap.memo)}` : "";
@@ -705,7 +730,10 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
                         <div>文件 ${snap.fileCount} 项 · 总量 ${escapeHtml(formatBytes(snap.totalSize))} · 本次上传 ${escapeHtml(formatBytes(snap.uploadedBytes))}${memoLine}</div>
                     </div>
                     <div class="fn__space"></div>
+                    <div style="display:flex;flex-direction:column;gap:6px">
                     <button class="b3-button b3-button--outline fn__flex-center" data-cloud-restore-idx="${idx}"${taskBusy ? " disabled" : ""}>${bridge.isAndroid ? "隔离恢复" : "恢复到空目录"}</button>
+                    ${canDelete ? `<button class="b3-button b3-button--outline ft__error" data-delete-idx="${idx}"${taskBusy ? " disabled" : ""}>删除</button>` : '<span class="b3-label__text">最新 · 已保护</span>'}
+                    </div>
                 </div>
             </div>`;
         }).join("<div class=\"fn__hr\"></div>");
@@ -738,9 +766,85 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         renderHistory();
     };
 
+    const manage = async (action: "inspect" | "save" | "delete" | "policy", repoID: string, snap?: CloudBackupSnapshotManifest) => {
+        if (!repoID || repoID !== policyRepo || actionBusy || latestState?.running || latestState?.restoreRunning) {
+            return;
+        }
+        actionBusy = true;
+        limitsStatus.textContent = action === "delete" ? "正在校验保留的备份并清理……" : "正在读取或更新仓库……";
+        render(latestState);
+        try {
+            const res = await bridge.retention(JSON.stringify({
+                repoID, action, days: days.valueAsNumber || 0, count: count.valueAsNumber || 0,
+                deviceID: snap?.deviceID, snapshotID: snap?.snapshotID,
+            }));
+            if (repoID !== policyRepo) {
+                return;
+            }
+            if (!res.ok || !res.report) {
+                throw new Error(res.error || "操作失败");
+            }
+            const r = res.report;
+            if (action === "inspect") {
+                space.textContent = `当前仓库共 ${formatBytes(r.bytes)} · ${r.snapshots} 份备份 · 历史独占 ${formatBytes(r.historyBytes)}（不含最新备份共用数据）`;
+            }
+            if (action !== "delete") {
+                days.value = String(r.days);
+                count.value = String(r.count);
+                policyReady = true;
+            } else {
+                space.textContent = "";
+            }
+            limitsStatus.textContent = action === "save" ? "规则已保存，下一次备份检查后生效。" : action === "delete" ? "历史备份已删除。" : "";
+        } catch (error) {
+            limitsStatus.textContent = error instanceof Error ? error.message : String(error);
+        } finally {
+            actionBusy = false;
+            if (action === "delete") {
+                await loadHistory();
+            }
+            render(latestState);
+        }
+    };
+
+    inspect.addEventListener("click", () => void manage("inspect", policyRepo));
+    saveLimits.addEventListener("click", () => {
+        if (!days.reportValidity() || !count.reportValidity()) {
+            return;
+        }
+        const repo = policyRepo;
+        const d = days.valueAsNumber;
+        const n = count.valueAsNumber;
+        if (!d && !n) {
+            void manage("save", repo);
+            return;
+        }
+        confirmDialog({
+            title: "启用仓库自动清理",
+            text: `仓库 ${repo} 每台设备保留 ${d || "不限"} 天、${n || "不限"} 份。任一超限即永久删除旧备份。请确认所有设备已升级，且已授予 OSS 删除权限。`,
+            confirmLabel: "保存规则",
+            confirm: async () => {
+                if (d === days.valueAsNumber && n === count.valueAsNumber) {
+                    await manage("save", repo);
+                }
+            },
+        });
+    });
+
     const render = (st: CloudBackupStatus) => {
         const wasRunning = Boolean(latestState?.running);
         latestState = st;
+        const repo = st.vaultUnlocked ? st.config?.repoID || "" : "";
+        if (repo !== policyRepo) {
+            policyRepo = repo;
+            policyReady = false;
+            days.value = count.value = space.textContent = limitsStatus.textContent = "";
+            snapshots = [];
+            historyLoadedOnce = false;
+        }
+        if (wasRunning && !st.running) {
+            space.textContent = "";
+        }
         renderDaily();
         if (!formHydrated && st.config) {
             regionInput.value = st.config.region || "";
@@ -787,6 +891,12 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
 
         const anyTaskRunning = Boolean(st.running) || Boolean(st.restoreRunning);
         const disableActions = actionBusy || anyTaskRunning || !st.supported;
+        inspect.disabled = disableActions || !policyRepo;
+        days.disabled = count.disabled = saveLimits.disabled = inspect.disabled || !policyReady;
+        if (!inspect.disabled && !policyReady && !limitsStatus.textContent) {
+            void manage("policy", policyRepo);
+            return;
+        }
         testBtn.disabled = disableActions;
         saveBtn.disabled = disableActions;
         backupBtn.disabled = disableActions || !st.vaultUnlocked;
@@ -1029,6 +1139,20 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     });
 
     historyListEl.addEventListener("click", async (event) => {
+        const del = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-delete-idx]");
+        if (del) {
+            const item = snapshots[Number(del.dataset.deleteIdx)];
+            const repo = policyRepo;
+            if (item && !actionBusy) {
+                confirmDialog({
+                    title: "永久删除这份云端备份？",
+                    text: `${item.deviceName || item.deviceID} · ${formatWhen(item.createdAt, "未知时间")}。此操作不可撤销。共用数据和本地笔记会保留，请确认所有设备均已升级。`,
+                    confirmLabel: "永久删除",
+                    confirm: () => manage("delete", repo, item),
+                });
+            }
+            return;
+        }
         const btn = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-cloud-restore-idx]");
         if (!btn || actionBusy || latestState?.running || latestState?.restoreRunning) {
             return;
@@ -1218,6 +1342,21 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
         <button class="b3-button b3-button--outline" id="youthCloudExportRecoveryBtn" disabled>导出离线恢复密钥</button>
     </div>
     <div class="b3-label__text">独立于原生快照运行。请使用最小权限 RAM 子账号；恢复密码与离线恢复密钥同时遗失将无法解密云端备份。</div>
+    <div class="fn__hr"></div>
+    <div class="fn__flex">
+        <b class="fn__flex-1 fn__flex-center">备份保留与空间管理</b>
+        <button class="b3-button b3-button--outline" id="youthInspect" disabled>统计空间</button>
+    </div>
+    <div class="b3-label__text" id="youthSpace" role="status"></div>
+    <div class="fn__hr"></div>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">
+        <label>保留天数 <input id="youthDays" class="b3-text-field" style="width:84px" type="number" min="0" max="36500" required disabled></label>
+        <label>每设备份数 <input id="youthCount" class="b3-text-field" style="width:84px" type="number" min="0" max="10000" required disabled></label>
+        <button class="b3-button b3-button--outline" id="youthSaveLimits" disabled>保存规则</button>
+    </div>
+    <div class="b3-label__text">0 表示不限，两项均为 0 时关闭自动清理。备份或无变更检查成功后，任一超限即清理，每台设备至少保留最新一份。规则由本仓库所有设备共用。</div>
+    <div class="b3-label__text">清理前会下载校验各设备最新备份，产生 OSS 读取流量。请先将所有设备升级至第 38 版或更新版本。</div>
+    <div class="b3-label__text" role="status" id="youthLimitsStatus"></div>
     <div class="fn__hr"></div>
     <div class="fn__flex">
         <b class="fn__flex-1 fn__flex-center">云端备份历史与隔离恢复</b>

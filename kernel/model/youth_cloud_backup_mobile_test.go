@@ -195,6 +195,21 @@ func TestStep29CrossDeviceWindowsAndAndroidBackupRestore(t *testing.T) {
 		t.Fatalf("mobile list snapshots expected 2 devices, got %+v err=%v", snapList, err)
 	}
 
+	// Both transports must operate on the same encrypted policy and snapshot graph.
+	save, _ := json.Marshal(backuprepo.RetentionRequest{Action: "save", RepoID: repoID, Days: 30, Count: 4})
+	var management struct {
+		OK     bool
+		Report backuprepo.RetentionReport
+	}
+	if err := json.Unmarshal([]byte(CloudRetentionDesktop(string(save))), &management); err != nil || !management.OK {
+		t.Fatal("desktop save policy", err, management)
+	}
+	inspect, _ := json.Marshal(backuprepo.RetentionRequest{Action: "inspect", RepoID: repoID})
+	management.OK = false
+	if err := json.Unmarshal([]byte(CloudRetentionMobile(string(mobileRuntimeCfg), string(inspect))), &management); err != nil || !management.OK || management.Report.Count != 4 || management.Report.Days != 30 || management.Report.Snapshots != 2 || management.Report.HistoryBytes != 0 || management.Report.Bytes <= 0 {
+		t.Fatal("mobile read policy", err, management)
+	}
+
 	// 5. 交叉恢复一：手机恢复电脑快照到独立空目录，并验证重启后仍保持 同步隔离
 	androidRestoredWinDir := filepath.Join(t.TempDir(), "restored-win-on-android")
 	_ = CloudBackupRestoreStartMobile(string(mobileRuntimeCfg), winDevID, winSnapID, androidRestoredWinDir, "", "")

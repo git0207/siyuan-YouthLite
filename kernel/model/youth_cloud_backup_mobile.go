@@ -288,6 +288,14 @@ func CloudBackupStartMobile(configJSON, memo string, fullCheck, force bool) stri
 
 // CloudBackupListSnapshotsMobile 从云端读取并解密全部设备的快照历史清单。
 func CloudBackupListSnapshotsMobile(configJSON, deviceFilter string) string {
+	return cloudHistoryMobile(configJSON, deviceFilter, "")
+}
+
+func CloudRetentionMobile(configJSON, payload string) string {
+	return cloudHistoryMobile(configJSON, "", payload)
+}
+
+func cloudHistoryMobile(configJSON, deviceFilter, payload string) string {
 	var cfg MobileCloudBackupConfig
 	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
 		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "云端备份配置格式无效"})
@@ -299,6 +307,9 @@ func CloudBackupListSnapshotsMobile(configJSON, deviceFilter string) string {
 	store, err := cloudBackupStoreFactory(mobileOSSConfig(cfg))
 	if err != nil {
 		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: err.Error()})
+	}
+	if payload != "" {
+		return manageCloudRetention(store, strings.TrimSpace(cfg.RepoID), masterKey, payload)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

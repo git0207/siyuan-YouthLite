@@ -1100,6 +1100,9 @@ var YouthCloudBackupExportRecovery = define[YouthCloudBackupExportRecoveryReques
 // YouthCloudBackupSnapshots 列举并解密云端全部设备的加密快照历史清单。
 var YouthCloudBackupSnapshots = define[YouthCloudBackupSnapshotsRequest, string]("youthCloudBackupSnapshots", "/api/sync/youthCloudBackupSnapshots", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 
+// YouthCloudRetention 管理加密备份保留规则、空间和历史快照。
+var YouthCloudRetention = define[YouthCloudRetentionRequest, string]("youthCloudRetention", "/api/sync/youthCloudRetention", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
+
 // YouthCloudBackupRestoreStart 异步启动指定快照到独立空目录的隔离完整恢复。
 var YouthCloudBackupRestoreStart = define[YouthCloudBackupRestoreRequest, string]("youthCloudBackupRestoreStart", "/api/sync/youthCloudBackupRestoreStart", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 

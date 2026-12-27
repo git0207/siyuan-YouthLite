@@ -167,6 +167,14 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		return nil, err
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Hour)
+	defer cancel()
+	release, err := beginVaultUse(ctx, opts.Store, opts.RepoID, false)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
 	// 2. 下载并认证解密目标快照清单。
 	snapKey, err := CloudSnapshotKey(opts.RepoID, opts.DeviceID, opts.SnapshotID)
 	if err != nil {
@@ -193,36 +201,9 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 	}
 
 	// 3. 下载并认证解密快照索引，核对哈希和密钥校验值。
-	indexKey, err := CloudIndexKey(opts.RepoID, manifest.IndexID)
+	index, err := loadSnapshotIndex(ctx, opts.Store, opts.RepoID, masterKey, &manifest)
 	if err != nil {
 		return nil, err
-	}
-	encIndex, err := opts.Store.Get(ctx, indexKey)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, fmt.Errorf("%w: index %s", ErrMissingObject, manifest.IndexID)
-		}
-		return nil, err
-	}
-	if manifest.EncryptedIndexHash != "" && sha256Hex(encIndex) != manifest.EncryptedIndexHash {
-		return nil, fmt.Errorf("%w: encrypted index hash mismatch", ErrCorruptObject)
-	}
-	plainIndex, err := DecryptEnvelope(masterKey, opts.RepoID, "index", manifest.IndexID, encIndex)
-	if err != nil {
-		return nil, err
-	}
-	if manifest.PlainIndexHash != "" && sha256Hex(plainIndex) != manifest.PlainIndexHash {
-		return nil, fmt.Errorf("%w: plain index hash mismatch", ErrCorruptObject)
-	}
-	var index entity.Index
-	if err = json.Unmarshal(plainIndex, &index); err != nil {
-		return nil, fmt.Errorf("%w: unmarshal index: %v", ErrCorruptObject, err)
-	}
-	if index.ID != manifest.IndexID || !index.VerifyAESKey(masterKey) || len(index.Files) == 0 || index.Count != len(index.Files) {
-		return nil, fmt.Errorf("%w: index %s failed integrity check", ErrCorruptObject, manifest.IndexID)
-	}
-	if manifest.FileCount != len(index.Files) || manifest.TotalSize != index.Size {
-		return nil, fmt.Errorf("%w: manifest count/size disagrees with index", ErrCorruptObject)
 	}
 
 	// 4. 目标卷可用空间预检（暂存仓库对象 + 还原数据 + SQLite 重建余量，至少需要 2*TotalSize + 32 MiB）。
@@ -365,7 +346,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 	if err != nil {
 		return nil, err
 	}
-	if err = tempRepo.PutIndex(&index); err != nil {
+	if err = tempRepo.PutIndex(index); err != nil {
 		return nil, err
 	}
 	silentCtx := map[string]interface{}{eventbus.CtxPushMsg: eventbus.CtxPushMsgToNone}
@@ -460,4 +441,40 @@ func writeRepoObject(repoDir, objectID string, raw []byte) error {
 	}
 	target := filepath.Join(repoDir, "objects", objectID[:2], objectID[2:])
 	return writeFileAtomic(target, raw, 0644)
+}
+
+func loadSnapshotIndex(ctx context.Context, store ObjectStore, repoID string, masterKey []byte, manifest *SnapshotManifest) (*entity.Index, error) {
+	indexKey, err := CloudIndexKey(repoID, manifest.IndexID)
+	if err != nil {
+		return nil, err
+	}
+	encIndex, err := store.Get(ctx, indexKey)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, fmt.Errorf("%w: index %s", ErrMissingObject, manifest.IndexID)
+		}
+		return nil, err
+	}
+	if manifest.EncryptedIndexHash != "" && sha256Hex(encIndex) != manifest.EncryptedIndexHash {
+		return nil, fmt.Errorf("%w: encrypted index hash mismatch", ErrCorruptObject)
+	}
+	plainIndex, err := DecryptEnvelope(masterKey, repoID, "index", manifest.IndexID, encIndex)
+	if err != nil {
+		return nil, err
+	}
+	if manifest.PlainIndexHash != "" && sha256Hex(plainIndex) != manifest.PlainIndexHash {
+		return nil, fmt.Errorf("%w: plain index hash mismatch", ErrCorruptObject)
+	}
+	var index entity.Index
+	if err = json.Unmarshal(plainIndex, &index); err != nil {
+		return nil, fmt.Errorf("%w: unmarshal index: %v", ErrCorruptObject, err)
+	}
+	if index.ID != manifest.IndexID || !index.VerifyAESKey(masterKey) || len(index.Files) == 0 || index.Count != len(index.Files) {
+		return nil, fmt.Errorf("%w: index %s failed integrity check", ErrCorruptObject, manifest.IndexID)
+	}
+	if manifest.FileCount != len(index.Files) || manifest.TotalSize != index.Size {
+		return nil, fmt.Errorf("%w: manifest count/size disagrees with index", ErrCorruptObject)
+	}
+
+	return &index, nil
 }

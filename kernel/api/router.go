@@ -587,6 +587,7 @@ func registerSyncRoutes(ginServer *gin.Engine) {
 	ginServer.Handle("POST", "/api/sync/youthCloudBackupStart", contractRouteHandlers(apicontract.YouthCloudBackupStart, youthCloudBackupStart)...)
 	ginServer.Handle("POST", "/api/sync/youthCloudBackupExportRecovery", contractRouteHandlers(apicontract.YouthCloudBackupExportRecovery, youthCloudBackupExportRecovery)...)
 	ginServer.Handle("POST", "/api/sync/youthCloudBackupSnapshots", contractRouteHandlers(apicontract.YouthCloudBackupSnapshots, youthCloudBackupSnapshots)...)
+	ginServer.Handle("POST", "/api/sync/youthCloudRetention", contractRouteHandlers(apicontract.YouthCloudRetention, youthCloudRetention)...)
 	ginServer.Handle("POST", "/api/sync/youthCloudBackupRestoreStart", contractRouteHandlers(apicontract.YouthCloudBackupRestoreStart, youthCloudBackupRestoreStart)...)
 	ginServer.Handle("POST", "/api/sync/youthCloudBackupClearIsolation", contractRouteHandlers(apicontract.YouthCloudBackupClearIsolation, youthCloudBackupClearIsolation)...)
 	ginServer.Handle("POST", "/api/sync/youthOSSSyncStatus", contractRouteHandlers(apicontract.YouthOSSSyncStatus, youthOSSSyncStatus)...)

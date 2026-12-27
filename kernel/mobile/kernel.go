@@ -107,6 +107,10 @@ func CloudBackupStart(configJSON, memo string, fullCheck, force bool) string {
 	return model.CloudBackupStartMobile(configJSON, memo, fullCheck, force)
 }
 
+func CloudRetention(configJSON, payload string) string {
+	return model.CloudRetentionMobile(configJSON, payload)
+}
+
 // CloudBackupListSnapshots 列举并解密云端全部设备的快照历史清单。
 func CloudBackupListSnapshots(configJSON, deviceFilter string) string {
 	return model.CloudBackupListSnapshotsMobile(configJSON, deviceFilter)

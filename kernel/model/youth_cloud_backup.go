@@ -35,6 +35,7 @@ type CloudBackupConfigInput struct {
 
 // CloudBackupRunSummary 记录最近一次手动或续传备份的结果与请求字节统计。
 type CloudBackupRunSummary struct {
+	RetentionMessage   string                `json:"retentionMessage,omitempty"`
 	Skipped            bool                  `json:"skipped"`
 	ResumedPending     bool                  `json:"resumedPending"`
 	SnapshotID         string                `json:"snapshotID,omitempty"`
@@ -500,7 +501,7 @@ func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.Obje
 		if sp, ok := store.(cloudBackupStatsProvider); ok {
 			reqStats = sp.Stats()
 		}
-		summary := &CloudBackupRunSummary{
+		summary := &CloudBackupRunSummary{RetentionMessage: engine.AutoRetention(ctx),
 			Skipped:      true,
 			SnapshotID:   localSt.LastPublishedSnapshotID,
 			IndexID:      localSt.LastPublishedIndexID,
@@ -522,12 +523,14 @@ func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.Obje
 		return
 	}
 	res.ResumedPending = resumed
+	retentionMessage := engine.AutoRetention(ctx)
 
 	var reqStats backuprepo.StoreStats
 	if sp, ok := store.(cloudBackupStatsProvider); ok {
 		reqStats = sp.Stats()
 	}
 	summary := &CloudBackupRunSummary{
+		RetentionMessage:   retentionMessage,
 		Skipped:            false,
 		ResumedPending:     resumed,
 		SnapshotID:         res.SnapshotID,
@@ -623,8 +626,33 @@ func CloudBackupExportRecoveryKeyDesktop(targetPath string) string {
 	})
 }
 
+func manageCloudRetention(store backuprepo.ObjectStore, repo string, key []byte, payload string) string {
+	var req backuprepo.RetentionRequest
+	if json.Unmarshal([]byte(payload), &req) != nil || req.Action == "auto" {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{Error: "无效的管理请求"})
+	}
+	if req.Action == "save" || req.Action == "delete" {
+		if iso, err := backuprepo.ReadLANIsolation(util.WorkspaceDir); err != nil || iso != nil {
+			return cloudBackupJSON(CloudBackupSnapshotsResponse{Error: "恢复隔离期间无法修改保留规则或删除备份"})
+		}
+	}
+	r, err := backuprepo.ManageRetention(context.Background(), store, repo, key, req)
+	if err != nil {
+		return cloudBackupJSON(CloudBackupSnapshotsResponse{Error: err.Error()})
+	}
+	return cloudBackupJSON(map[string]any{"ok": true, "report": r})
+}
+
 // CloudBackupListSnapshotsDesktop 从云端列举并解密全部设备的历史快照清单，支持按设备或系统筛选。
 func CloudBackupListSnapshotsDesktop(deviceFilter string) string {
+	return cloudHistoryDesktop(deviceFilter, "")
+}
+
+func CloudRetentionDesktop(payload string) string {
+	return cloudHistoryDesktop("", payload)
+}
+
+func cloudHistoryDesktop(deviceFilter, payload string) string {
 	if !backuprepo.LocalSecretProtectionSupported() {
 		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: "当前系统暂不支持 Windows DPAPI 凭据保护"})
 	}
@@ -646,6 +674,9 @@ func CloudBackupListSnapshotsDesktop(deviceFilter string) string {
 	store, err := cloudBackupStoreFactory(buildOSSConfigFromDesktop(cfg))
 	if err != nil {
 		return cloudBackupJSON(CloudBackupSnapshotsResponse{OK: false, Error: err.Error()})
+	}
+	if payload != "" {
+		return manageCloudRetention(store, cfg.RepoID, masterKey, payload)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

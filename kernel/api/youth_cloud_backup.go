@@ -70,6 +70,13 @@ var youthCloudBackupSnapshots = contractHandler(apicontract.YouthCloudBackupSnap
 	return apicontract.Success(model.CloudBackupListSnapshotsDesktop(request.DeviceFilter))
 })
 
+var youthCloudRetention = contractHandler(apicontract.YouthCloudRetention, func(c *gin.Context, request apicontract.YouthCloudRetentionRequest) apicontract.Response[string] {
+	if !model.IsLocalRequest(c) {
+		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)
+	}
+	return apicontract.Success(model.CloudRetentionDesktop(request.Payload))
+})
+
 var youthCloudBackupRestoreStart = contractHandler(apicontract.YouthCloudBackupRestoreStart, func(c *gin.Context, request apicontract.YouthCloudBackupRestoreRequest) apicontract.Response[string] {
 	if !model.IsLocalRequest(c) {
 		return apicontract.Success(`{"ok":false,"error":"仅允许在本机管理云端备份"}`)

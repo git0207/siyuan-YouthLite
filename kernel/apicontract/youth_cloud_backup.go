@@ -29,6 +29,10 @@ type YouthCloudBackupExportRecoveryRequest struct {
 	TargetPath string `json:"targetPath"`
 }
 
+type YouthCloudRetentionRequest struct {
+	Payload string `json:"payload"`
+}
+
 // YouthCloudBackupSnapshotsRequest 按设备或系统筛选云端备份历史列表。
 type YouthCloudBackupSnapshotsRequest struct {
 	DeviceFilter string `json:"deviceFilter,omitempty" api:"optional"`

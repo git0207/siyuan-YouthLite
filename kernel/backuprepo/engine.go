@@ -380,6 +380,13 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 	if pending == nil || !IsValidHex40(pending.IndexID) || !IsValidSafeID(pending.SnapshotID) {
 		return nil, errors.New("invalid pending snapshot")
 	}
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Hour)
+	defer cancel()
+	release, err := beginVaultUse(ctx, e.opts.Store, e.opts.RepoID, false)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 
 	repo, err := e.openLocalDejavu()
 	if err != nil {

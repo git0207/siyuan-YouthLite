@@ -3258,6 +3258,8 @@ export type YouthCloudBackupSnapshotsRequestInput = { "deviceFilter"?: string; }
 
 export type YouthCloudBackupStartRequestInput = { "force"?: boolean; "fullCheck"?: boolean; "memo"?: string; };
 
+export type YouthCloudRetentionRequestInput = { "payload": string; };
+
 export type YouthOSSSyncReadRecoveryRequestInput = { "ticket": string; };
 
 export type YouthOSSSyncRunRequestInput = { "decisionsJson"?: string; };
@@ -9868,6 +9870,16 @@ export interface APIPOSTRoutes {
      */
     "/api/sync/youthCloudBackupTest": {
         request: YouthCloudBackupConfigRequestInput;
+        response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
+        body: "json";
+        /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
+        authorization?: readonly ["authenticated","admin","writable"];
+    };
+    /**
+     * 管理加密备份保留规则、空间和历史快照。
+     */
+    "/api/sync/youthCloudRetention": {
+        request: YouthCloudRetentionRequestInput;
         response: { "code": 0; "data": string; "msg": string; } | { "code": -1; "data": { "closeTimeout": number; } | null; "msg": string; };
         body: "json";
         /** 服务器路由要求；资源权限与笔记本租约仍由内核校验 */
