@@ -88,6 +88,8 @@ import {scrollInputIntoView} from "./util/visibleViewport";
 import {installPluginStorageFetchAppId} from "../util/fetchAppId";
 import {initMobileWithLoading} from "./util/startup";
 import {startYouthLanAutoSync} from "../sync/youthLanAuto";
+import {createCloudBackupBridge} from "../config/tabs/youthCloudBackup";
+import {startYouthDailyBackup} from "../sync/youthDailyBackup";
 import {startYouthOSSAutoSync} from "../sync/youthOSSAuto";
 
 const startupRequestFailed = (response: IWebSocketData) => reportStartupError(new Error(response.msg || String(response.code)));
@@ -285,6 +287,9 @@ class App {
                             bootSync();
                             startYouthLanAutoSync();
                             startYouthOSSAutoSync();
+                            if (window.JSAndroid?.cloudBackupStatus) {
+                                startYouthDailyBackup(createCloudBackupBridge());
+                            }
                             completeStartup();
                             fetchPost("/api/setting/getCloudUser", {});
                         }), undefined, startupRequestFailed);

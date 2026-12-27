@@ -64,6 +64,7 @@ type LocalBackupState struct {
 	LastPublishedIndexID    string           `json:"lastPublishedIndexID,omitempty"`
 	LastPublishedSnapshotID string           `json:"lastPublishedSnapshotID,omitempty"`
 	LastPublishedAt         int64            `json:"lastPublishedAt,omitempty"`
+	LastCheckedAt           int64            `json:"lastCheckedAt,omitempty"`
 	Pending                 *PendingSnapshot `json:"pending,omitempty"`
 }
 
@@ -340,6 +341,7 @@ func (e *Engine) PrepareSnapshot(ctx context.Context, opts BackupOptions) (pendi
 	}
 	// 本地未发生变化、无待传任务且最新索引已发布，跳过重复备份。
 	if !createdNew && st.Pending == nil && st.LastPublishedIndexID == index.ID && !opts.Force {
+		st.LastCheckedAt = time.Now().UnixMilli()
 		if err = e.saveState(st); err != nil {
 			return nil, false, false, err
 		}
@@ -630,6 +632,7 @@ func (e *Engine) UploadSnapshot(ctx context.Context, pending *PendingSnapshot, o
 	st.LastPublishedIndexID = index.ID
 	st.LastPublishedSnapshotID = pending.SnapshotID
 	st.LastPublishedAt = time.Now().UnixMilli()
+	st.LastCheckedAt = st.LastPublishedAt
 	st.Pending = nil
 	if err = e.saveState(st); err != nil {
 		return nil, err

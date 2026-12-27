@@ -179,6 +179,9 @@ func TestStep29CrossDeviceWindowsAndAndroidBackupRestore(t *testing.T) {
 		t.Fatalf("expected mobile start to return immediately with running=true: %s", startRaw)
 	}
 	androidRes := waitMobileBackupDone(t, string(mobilePubCfg), 15*time.Second)
+	if androidRes.LastCheckedAt == 0 || androidRes.LastCheckedAt != androidRes.LastPublishedAt {
+		t.Fatal("published snapshot must also complete the daily check")
+	}
 	if androidRes.LastError != "" || androidRes.LastResult == nil || androidRes.LastResult.UploadedChunks != 1 || androidRes.LastResult.DeduplicatedChunks < 1 {
 		t.Fatalf("Android incremental dedup backup unexpected: %+v", androidRes)
 	}

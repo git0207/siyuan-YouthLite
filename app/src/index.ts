@@ -47,6 +47,8 @@ import {
 import {progressLoading} from "./dialog/progress";
 import {syncCheckoutProgress} from "./sync/checkoutProgress";
 import {startYouthLanAutoSync} from "./sync/youthLanAuto";
+import {createCloudBackupBridge} from "./config/tabs/youthCloudBackup";
+import {startYouthDailyBackup} from "./sync/youthDailyBackup";
 import {startYouthOSSAutoSync} from "./sync/youthOSSAuto";
 import {initMessage, showMessage} from "./dialog/message";
 import {getAllModels, getAllTabs} from "./layout/getAll";
@@ -395,6 +397,9 @@ export class App {
                     bootSync();
                     startYouthLanAutoSync();
                     startYouthOSSAutoSync();
+                    if (!isBrowser() || window.JSAndroid?.cloudBackupStatus) {
+                        startYouthDailyBackup(createCloudBackupBridge());
+                    }
                     exitAfterSettingsReset();
                     completeStartup();
                 }), reportStartupError);

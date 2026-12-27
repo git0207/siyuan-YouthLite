@@ -4,6 +4,7 @@ import {ipcRenderer} from "electron";
 import {Constants} from "../../constants";
 /// #endif
 import {fetchSyncPost} from "../../util/fetch";
+import {getDailyBackup, pauseDailyBackupForConfig, setDailyBackup} from "../../sync/youthDailyBackup";
 import {showMessage} from "../../dialog/message";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import {escapeHtml} from "../../util/escape";
@@ -132,6 +133,7 @@ type CloudBackupStatus = {
     hasPending: boolean;
     pendingSnapshotID?: string;
     lastPublishedAt?: number;
+    lastCheckedAt?: number;
     lastPublishedSnapshotID?: string;
     lastAttemptAt?: number;
     lastError?: string;
@@ -295,7 +297,7 @@ const callAndroidAsync = <T>(invoke: (reqId: string) => void, timeoutMs = 45000)
 
 const isAndroidCloudBridge = (): boolean => Boolean(window.JSAndroid?.cloudBackupStatus);
 
-type CloudBackupBridge = {
+export type CloudBackupBridge = {
     isAndroid: boolean;
     status: () => Promise<CloudBackupStatus>;
     test: (payload: Record<string, any>) => Promise<CloudBackupStatus>;
@@ -307,7 +309,7 @@ type CloudBackupBridge = {
     exportRecovery: (targetPath?: string) => Promise<CloudBackupStatus>;
 };
 
-const createCloudBackupBridge = (): CloudBackupBridge => {
+export const createCloudBackupBridge = (): CloudBackupBridge => {
     if (isAndroidCloudBridge()) {
         return {
             isAndroid: true,
@@ -480,6 +482,43 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     let snapshots: CloudBackupSnapshotManifest[] = [];
     let historyLoadedOnce = false;
     const bridge = createCloudBackupBridge();
+
+    const dailyToggle = block.querySelector<HTMLInputElement>("#youthDailyEnabled");
+    const dailyTime = block.querySelector<HTMLInputElement>("#youthDailyTime");
+    const dailyWifi = block.querySelector<HTMLInputElement>("#youthDailyWifi");
+    const dailyStatus = block.querySelector<HTMLElement>("#youthDailyStatus");
+    if (!dailyToggle || !dailyTime || !dailyWifi || !dailyStatus) {
+        return;
+    }
+    dailyWifi.parentElement.classList.toggle("fn__none", !bridge.isAndroid);
+    dailyTime.value = getDailyBackup().time;
+    const renderDaily = () => {
+        const daily = getDailyBackup();
+        dailyToggle.checked = daily.enabled;
+        dailyToggle.disabled = !daily.enabled && (!latestState?.vaultUnlocked || latestState.lanIsolated);
+        dailyWifi.checked = daily.wifiOnly;
+        dailyWifi.disabled = !daily.enabled;
+        const hint = bridge.isAndroid ? "在手机前台执行，错过后下次打开补做。" : "在应用运行时执行，错过后下次启动补做。";
+        const text = daily.enabled ? `每天 ${daily.time}（本机时间）。${hint}${daily.message}` : "已关闭。手动备份和双向同步不受影响。";
+        if (dailyStatus.textContent !== text) {
+            dailyStatus.textContent = text;
+        }
+        return daily.revision;
+    };
+    let dailyRevision = renderDaily();
+    dailyToggle.addEventListener("change", () => {
+        setDailyBackup({enabled: dailyToggle.checked});
+        renderDaily();
+    });
+    dailyTime.addEventListener("change", () => {
+        setDailyBackup({time: dailyTime.value});
+        dailyTime.value = getDailyBackup().time;
+        renderDaily();
+    });
+    dailyWifi.addEventListener("change", () => {
+        setDailyBackup({wifiOnly: dailyWifi.checked});
+        renderDaily();
+    });
 
     // OSS 自动双向同步面板状态与三版本账本冲突处理
     ossWifiRow.classList.toggle("fn__none", !bridge.isAndroid);
@@ -701,6 +740,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const render = (st: CloudBackupStatus) => {
         const wasRunning = Boolean(latestState?.running);
         latestState = st;
+        renderDaily();
         if (!formHydrated && st.config) {
             regionInput.value = st.config.region || "";
             endpointInput.value = st.config.endpoint || "";
@@ -824,6 +864,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             return;
         }
         actionBusy = true;
+        pauseDailyBackupForConfig(true);
         let switched = false;
         if (latestState) {
             render(latestState);
@@ -851,6 +892,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             showMessage(`保存配置失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
         } finally {
             endYouthOSSConfigure(switched);
+            pauseDailyBackupForConfig(false);
             actionBusy = false;
             await refreshStatus();
             await refreshYouthOSSSyncStatus();
@@ -1064,7 +1106,12 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             window.clearInterval(timer);
             return;
         }
-        if (latestState?.running || latestState?.restoreRunning) {
+        const revision = renderDaily();
+        if (dailyRevision !== revision || latestState?.running || latestState?.restoreRunning) {
+            if (dailyRevision !== revision) {
+                historyLoadedOnce = false;
+                dailyRevision = revision;
+            }
             void refreshStatus();
         }
     }, 1000);
@@ -1074,7 +1121,7 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     const group = tab.group("youthCloudBackup", "云端加密备份（阿里云 OSS）");
     group.slot({
         key: "youthCloudBackup",
-        keywords: ["云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传", "历史快照", "恢复", "隔离"],
+        keywords: ["每日自动备份", "定时备份", "云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传", "历史快照", "恢复", "隔离"],
         html: () => `<div class="b3-label config-item" id="youthCloudBackupBlock">
     <div class="fn__none" id="youthCloudIsolationBanner">
         <div class="fn__flex">
@@ -1121,6 +1168,22 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
         <div class="fn__space"></div>
         <button class="b3-button fn__flex-center" id="youthCloudBackupBtn" disabled>立即备份</button>
     </div>
+    <div class="fn__hr--small"></div>
+    <div class="fn__flex fn__flex-center">
+        <label class="fn__flex fn__flex-center">
+            <input class="b3-switch" type="checkbox" id="youthDailyEnabled" disabled>
+            <div class="fn__space"></div>
+            <span>每日自动加密备份</span>
+        </label>
+        <div class="fn__space"></div>
+        <input class="b3-text-field" type="time" id="youthDailyTime" aria-label="每日备份时间">
+    </div>
+    <label class="fn__flex fn__flex-center fn__none">
+        <input class="b3-switch" type="checkbox" id="youthDailyWifi" checked>
+        <div class="fn__space"></div>
+        <span class="b3-label__text">仅在 Wi-Fi 下自动备份</span>
+    </label>
+    <div class="b3-label__text ft__breakword" id="youthDailyStatus" role="status"></div>
     <div class="fn__hr"></div>
     <div class="fn__flex">
         <input class="b3-text-field fn__flex-1" id="youthCloudRegion" placeholder="Region，如 cn-chengdu">

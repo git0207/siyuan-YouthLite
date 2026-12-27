@@ -124,6 +124,7 @@ func CloudBackupStatusMobile(publicConfigJSON string) string {
 	}
 	if localSt := readLocalWorkspaceBackupState(pub.RepoID); localSt != nil {
 		st.LastPublishedAt = localSt.LastPublishedAt
+		st.LastCheckedAt = max(localSt.LastCheckedAt, localSt.LastPublishedAt)
 		st.LastPublishedIndexID = localSt.LastPublishedIndexID
 		st.LastPublishedSnapshotID = localSt.LastPublishedSnapshotID
 		if localSt.Pending != nil {

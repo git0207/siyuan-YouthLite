@@ -83,6 +83,7 @@ type CloudBackupStatus struct {
 	PendingSnapshotID       string                         `json:"pendingSnapshotID,omitempty"`
 	PendingIndexID          string                         `json:"pendingIndexID,omitempty"`
 	LastPublishedAt         int64                          `json:"lastPublishedAt,omitempty"`
+	LastCheckedAt           int64                          `json:"lastCheckedAt,omitempty"`
 	LastPublishedSnapshotID string                         `json:"lastPublishedSnapshotID,omitempty"`
 	LastPublishedIndexID    string                         `json:"lastPublishedIndexID,omitempty"`
 	LastAttemptAt           int64                          `json:"lastAttemptAt,omitempty"`
@@ -254,6 +255,7 @@ func buildCloudBackupStatusLocked() CloudBackupStatus {
 	}
 	if localSt := readLocalWorkspaceBackupState(st.Config.RepoID); localSt != nil {
 		st.LastPublishedAt = localSt.LastPublishedAt
+		st.LastCheckedAt = max(localSt.LastCheckedAt, localSt.LastPublishedAt)
 		st.LastPublishedIndexID = localSt.LastPublishedIndexID
 		st.LastPublishedSnapshotID = localSt.LastPublishedSnapshotID
 		if localSt.Pending != nil {

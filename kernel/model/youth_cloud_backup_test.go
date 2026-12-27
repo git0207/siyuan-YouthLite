@@ -214,6 +214,9 @@ func TestStep27DesktopManualBackupMatrixAndResume(t *testing.T) {
 	// 4. 对照场景二：无修改 -> 跳过，零上传
 	_ = CloudBackupStartDesktop("无修改", false, false)
 	st2 := waitDesktopCloudBackupDone(t, 15*time.Second)
+	if st2.LastCheckedAt <= st1.LastPublishedAt || st2.LastPublishedAt != st1.LastPublishedAt {
+		t.Fatal("no-op must persist a new check time without advancing the published snapshot")
+	}
 	if st2.LastError != "" || st2.LastResult == nil || !st2.LastResult.Skipped || st2.LastResult.RequestStats.PutCount != 0 || st2.LastResult.RequestStats.PutBytes != 0 {
 		t.Fatalf("no-op backup should skip with 0 puts: %+v", st2)
 	}
