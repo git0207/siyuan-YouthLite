@@ -1,4 +1,6 @@
 import {fetchSyncPost} from "../util/fetch";
+import {getAllEditor} from "../layout/getAll";
+import {flushPendingEditorSaves, getEditorSaveFailureVersion} from "../protyle/util/editorSave";
 import {setStorageVal} from "../protyle/util/compatibility";
 import {showMessage} from "../dialog/message";
 import {getYouthLanState, setYouthLanAutoEnabled, type TLANConflict, type TLANRecovery} from "./youthLanAuto";
@@ -61,12 +63,17 @@ type TOSSSyncBridge = {
 
 const STORAGE_KEY = "youthOSSSyncAutoState";
 const AUTO_INTERVAL_MS = 90_000;
+const TRAY_INTERVAL_MS = 300_000;
 const MAX_RETRY_DELAY_MS = 10 * 60_000;
 
 const listeners = new Set<(state: TOSSSyncState) => void>();
 let started = false;
 let configuring = false;
 let timer: number | undefined;
+let pendingDelay: number | undefined;
+let activeSync: Promise<TOSSSyncResult | null> | undefined;
+let leaving: Promise<void> | undefined;
+let backgroundHandled = false;
 let lastNotifiedError = "";
 let lastNotifiedBlocked = "";
 
@@ -263,6 +270,7 @@ export const setYouthOSSAutoEnabled = (enabled: boolean) => {
         return;
     }
     if (!next) {
+        pendingDelay = undefined;
         if (timer !== undefined) {
             window.clearTimeout(timer);
             timer = undefined;
@@ -352,6 +360,17 @@ export const runYouthOSSSync = async (trigger: TOSSSyncTrigger, decisions: strin
     if (state.running || configuring) {
         return null;
     }
+    pendingDelay = undefined;
+    const task = performSync(trigger, decisions);
+    activeSync = task;
+    try {
+        return await task;
+    } finally {
+        if (activeSync === task) activeSync = undefined;
+    }
+};
+
+const performSync = async (trigger: TOSSSyncTrigger, decisions: string[]): Promise<TOSSSyncResult | null> => {
     state = {
         ...state,
         running: true,
@@ -370,16 +389,19 @@ export const runYouthOSSSync = async (trigger: TOSSSyncTrigger, decisions: strin
     try {
         result = await getYouthOSSSyncBridge().sync(decisions);
     } catch (error) {
+        pendingDelay = undefined;
         applyFailure(trigger, errorText(error));
         scheduleNext();
         return null;
     }
     if (result.Error) {
+        pendingDelay = undefined;
         applyFailure(trigger, result.Error);
         scheduleNext();
         return result;
     }
     if (result.Blocked?.length) {
+        pendingDelay = undefined;
         const blocked = result.Blocked;
         state = {
             ...state,
@@ -415,7 +437,7 @@ export const runYouthOSSSync = async (trigger: TOSSSyncTrigger, decisions: strin
     lastNotifiedBlocked = "";
     persistState();
     notify();
-    scheduleNext();
+    scheduleNext(pendingDelay);
     return result;
 };
 
@@ -432,7 +454,8 @@ const scheduleNext = (overrideDelay?: number) => {
         window.clearTimeout(timer);
         timer = undefined;
     }
-    if (document.visibilityState === "hidden") {
+    const hidden = document.visibilityState === "hidden";
+    if (hidden && getYouthOSSSyncBridge().isAndroid && !pendingDelay) {
         state.nextAttemptAt = undefined;
         return;
     }
@@ -441,7 +464,7 @@ const scheduleNext = (overrideDelay?: number) => {
         if (state.lastError) {
             delay = Math.min(AUTO_INTERVAL_MS * Math.pow(2, Math.min(state.consecutiveFailures - 1, 3)), MAX_RETRY_DELAY_MS);
         } else {
-            delay = AUTO_INTERVAL_MS;
+            delay = hidden ? TRAY_INTERVAL_MS : AUTO_INTERVAL_MS;
         }
     }
     state.nextAttemptAt = Date.now() + delay;
@@ -451,11 +474,11 @@ const scheduleNext = (overrideDelay?: number) => {
     }, delay);
 };
 
-const autoCycle = async () => {
+const autoCycle = async (immediate = false) => {
     if (!state.autoEnabled) {
         return;
     }
-    if (document.visibilityState === "hidden") {
+    if (!immediate && document.visibilityState === "hidden" && getYouthOSSSyncBridge().isAndroid && !pendingDelay) {
         return;
     }
     if (state.running || configuring) {
@@ -466,7 +489,7 @@ const autoCycle = async () => {
         return;
     }
     if (window.siyuan.config.readonly || window.siyuan.isPublish || window.siyuan.config.sync?.enabled) {
-        scheduleNext(AUTO_INTERVAL_MS);
+        scheduleNext();
         return;
     }
     const bridge = getYouthOSSSyncBridge();
@@ -474,8 +497,12 @@ const autoCycle = async () => {
     try {
         info = await bridge.status();
     } catch (error) {
+        pendingDelay = undefined;
         applyFailure("auto", errorText(error));
         scheduleNext();
+        return;
+    }
+    if (!state.autoEnabled || state.running || configuring || state.blocked?.length) {
         return;
     }
     if (!info.ok) {
@@ -485,17 +512,67 @@ const autoCycle = async () => {
     }
     publish({status: info, statusChecked: true, headSeq: info.headSeq || state.headSeq});
     if (!info.vaultUnlocked || info.isolated) {
-        scheduleNext(AUTO_INTERVAL_MS);
+        pendingDelay = undefined;
+        scheduleNext();
         return;
     }
-    if (bridge.isAndroid && state.wifiOnly && info.onWifi === false) {
+    if (bridge.isAndroid && state.wifiOnly && info.onWifi !== true) {
+        pendingDelay = undefined;
         publish({wifiPaused: true});
-        scheduleNext(AUTO_INTERVAL_MS);
+        scheduleNext();
         return;
     }
     publish({wifiPaused: false});
     await runYouthOSSSync("auto");
-    scheduleNext();
+};
+
+const changed = (delay: number) => {
+    backgroundHandled = false;
+    if (!state.autoEnabled || state.blocked?.length || configuring) return;
+    if (state.lastError && state.nextAttemptAt && state.nextAttemptAt > Date.now()) return;
+    pendingDelay = delay;
+    if (!state.running && !leaving) scheduleNext(delay);
+};
+
+// 退到后台时先提交标题、正文和队列中的事务。已有同步只在期间发生新写入时补跑。
+const flushAndSync = async () => {
+    const previous = activeSync;
+    const version = getEditorSaveFailureVersion();
+    await Promise.all(getAllEditor().filter(editor => editor?.protyle?.wysiwyg)
+        .map(editor => editor.flushPendingTransactions()));
+    await flushPendingEditorSaves(version);
+    await previous;
+    if (!state.autoEnabled || (previous && (!pendingDelay || state.lastError))) return;
+    await autoCycle(true);
+};
+
+const syncBeforeLeaving = () => {
+    if (!state.autoEnabled || configuring || state.blocked?.length) return Promise.resolve();
+    if (!leaving) {
+        leaving = flushAndSync().catch(error => {
+            applyFailure("auto", errorText(error));
+            scheduleNext();
+        }).finally(() => { leaving = undefined; });
+    }
+    return leaving;
+};
+
+const onBackground = () => {
+    if (backgroundHandled) return;
+    backgroundHandled = true;
+    void syncBeforeLeaving();
+};
+
+const beforeExit = async () => {
+    if (!state.autoEnabled) return;
+    let timeout: number;
+    try {
+        await Promise.race([syncBeforeLeaving(), new Promise<void>(resolve => {
+            timeout = window.setTimeout(resolve, 8000);
+        })]);
+    } finally {
+        window.clearTimeout(timeout);
+    }
 };
 
 /** 应用就绪后启动：仅当用户开启 OSS 自动同步且已解锁仓库时，按低开销策略自动同步。 */
@@ -505,6 +582,9 @@ export const startYouthOSSAutoSync = () => {
     }
     started = true;
     loadSavedState();
+    window.__youthOSSChanged = changed;
+    window.__youthOSSBackground = onBackground;
+    window.__youthOSSBeforeExit = beforeExit;
     const wakeIfReady = (respectBackoff: boolean) => {
         if (!state.autoEnabled) {
             return;
@@ -516,7 +596,10 @@ export const startYouthOSSAutoSync = () => {
     };
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
+            backgroundHandled = false;
             wakeIfReady(true);
+        } else {
+            onBackground();
         }
     });
     window.addEventListener("online", () => wakeIfReady(false));

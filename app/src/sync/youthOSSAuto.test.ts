@@ -49,6 +49,8 @@ const loadModule = (options: {
     const messages: string[] = [];
     const calls: string[] = [];
     const syncCalls: string[][] = [];
+    let flushEditorCalls = 0;
+    let flushSaveCalls = 0;
     const results = [...(options.syncResults || [])];
     let lanAuto = options.lanAutoEnabled ?? true;
     let lanSetCalls = 0;
@@ -125,6 +127,20 @@ const loadModule = (options: {
             if (name === "../util/fetch") {
                 return {fetchSyncPost};
             }
+            if (name === "../layout/getAll") {
+                return {
+                    getAllEditor: () => [{
+                        protyle: {wysiwyg: {}},
+                        flushPendingTransactions: async () => { flushEditorCalls++; },
+                    }],
+                };
+            }
+            if (name === "../protyle/util/editorSave") {
+                return {
+                    getEditorSaveFailureVersion: () => 0,
+                    flushPendingEditorSaves: async () => { flushSaveCalls++; },
+                };
+            }
             if (name === "../protyle/util/compatibility") {
                 return {setStorageVal: () => {}};
             }
@@ -155,10 +171,76 @@ const loadModule = (options: {
     };
     return {
         exports, timers, win, doc, messages, calls, syncCalls, nextTimer, windowListeners, documentListeners,
+        getFlushEditorCalls: () => flushEditorCalls,
+        getFlushSaveCalls: () => flushSaveCalls,
         getLanAuto: () => lanAuto,
         getLanSetCalls: () => lanSetCalls,
     };
 };
+
+test("successful edits debounce and leave a single periodic timer", async () => {
+    const e = loadModule({savedAutoEnabled: true});
+    e.exports.startYouthOSSAutoSync();
+    await e.nextTimer();
+    e.win.__youthOSSChanged(5000);
+    e.win.__youthOSSChanged(5000);
+    assert.deepEqual([...e.timers.values()].map(t => t.delay), [5000]);
+    e.win.__youthOSSChanged(3000);
+    assert.deepEqual(await e.nextTimer(), [3000]);
+    assert.equal(e.syncCalls.length, 2);
+    assert.deepEqual([...e.timers.values()].map(t => t.delay), [90000]);
+});
+
+test("Android background drains saves once, ignores duplicate stop, and stops polling", async () => {
+    const e = loadModule({savedAutoEnabled: true});
+    e.exports.startYouthOSSAutoSync();
+    e.doc.visibilityState = "hidden";
+    e.documentListeners.visibilitychange[0]();
+    e.win.__youthOSSBackground();
+    await tick();
+    await tick();
+    assert.equal(e.getFlushEditorCalls(), 1);
+    assert.equal(e.getFlushSaveCalls(), 1);
+    assert.equal(e.syncCalls.length, 1);
+    assert.equal(e.timers.size, 0);
+    e.doc.visibilityState = "visible";
+    e.documentListeners.visibilitychange[0]();
+    assert.deepEqual(await e.nextTimer(), [1200]);
+});
+
+test("hidden desktop syncs on hide, every five minutes and before normal exit", async () => {
+    const e = loadModule({savedAutoEnabled: true, mobile: false});
+    e.exports.startYouthOSSAutoSync();
+    e.doc.visibilityState = "hidden";
+    e.documentListeners.visibilitychange[0]();
+    await tick();
+    assert.equal(e.syncCalls.length, 1);
+    assert.deepEqual(await e.nextTimer(), [300000]);
+    await e.win.__youthOSSBeforeExit();
+    assert.equal(e.syncCalls.length, 3);
+});
+
+test("Android background and exit respect Wi-Fi, isolation and the auto switch", async () => {
+    for (const options of [{onWifi: false}, {isolated: true}, {savedAutoEnabled: false}]) {
+        const e = loadModule({savedAutoEnabled: true, ...options});
+        e.exports.startYouthOSSAutoSync();
+        e.doc.visibilityState = "hidden";
+        e.documentListeners.visibilitychange[0]();
+        await e.win.__youthOSSBeforeExit();
+        assert.equal(e.syncCalls.length, 0);
+    }
+});
+
+test("changes during upload get a follow-up; new changes do not defeat failure backoff", async () => {
+    const e = loadModule({savedAutoEnabled: true, syncResults: [success, {Error: "offline"}]});
+    e.exports.startYouthOSSAutoSync();
+    const first = e.exports.runYouthOSSSync("manual");
+    e.win.__youthOSSChanged(3000);
+    await first;
+    assert.deepEqual(await e.nextTimer(), [3000]);
+    e.win.__youthOSSChanged(5000);
+    assert.deepEqual([...e.timers.values()].map(t => t.delay), [90000]);
+});
 
 test("auto sync is opt-in by default and enabling auto-pauses LAN auto sync", async () => {
     const env = loadModule({lanAutoEnabled: true});

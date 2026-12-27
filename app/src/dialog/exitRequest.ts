@@ -85,6 +85,9 @@ export const requestSystemExit = (options: {
     const performExit = async () => {
         let response: IWebSocketData;
         try {
+            if (!options.force && window.__youthOSSBeforeExit) {
+                await window.__youthOSSBeforeExit();
+            }
             response = await sendExit(controller.signal);
         } catch (error) {
             if (!skipSync) {

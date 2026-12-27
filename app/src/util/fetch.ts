@@ -27,6 +27,23 @@ const beginTemplateHTTPRequest = (url: string, data: {id?: string; blockID?: str
     return begin(url, data, headers, signal);
 };
 
+// 只在内核确认写入后通知调度器，不把笔记内容、查询或同步请求传给它。
+const notifyOSSWrite = (url: string, data: {transactions?: {doOperations?: IOperation[]}[]}, code: number) => {
+    if (code !== 0 || !window.__youthOSSChanged) return;
+    if (url === "/api/transactions") {
+        const transactions = data?.transactions;
+        if (!Array.isArray(transactions) || !transactions.some(tx => tx?.doOperations?.length)) return;
+        const table = transactions.some(tx => tx?.doOperations?.some(op =>
+            op?.avID || /Attr(?:ibute)?View|Database/.test(op?.action)));
+        window.__youthOSSChanged(table ? 3000 : 5000);
+    } else if (/^\/api\/filetree\/(createDoc(ByParent|WithMd)?|createDailyNote|duplicateDoc(Tree)?|moveDocs(ByID)?|removeDocs?|removeDocByID|renameDoc(ByID)?|reorderDocs|doc2Heading|heading2Doc|li2Doc)$/.test(url) ||
+        /^\/api\/av\/(add|append|batch|change|create|duplicate|move|remove|set|sort|runAttributeViewAutomation)/.test(url)) {
+        window.__youthOSSChanged(3000);
+    } else if (url === "/api/transactions/undo" || url === "/api/transactions/redo") {
+        window.__youthOSSChanged(5000);
+    }
+};
+
 const scheduleAutomaticHTTP = (url: string, response: IWebSocketData) => {
     if (url !== "/api/transactions" || response.code !== 0 || !Array.isArray(response.data)) return;
     const jobs = response.data.flatMap((transaction: import("../types/api").Transaction) => transaction.httpAutomationJobs || []);
@@ -142,6 +159,7 @@ export const fetchPost = ((
                 return;
             }
         }
+        notifyOSSWrite(url, data, response?.code);
         if (typeof response === "object" && typeof response.msg === "string" && typeof response.code === "number") {
             if (response.code === -1) {
                 const notice = syncNotice?.match(/^(sync-notice-[a-z0-9]{16});(0|-1);(\d+)$/);
@@ -213,6 +231,7 @@ export const fetchSyncPost = (async (url: string, data?: any, headers?: Record<s
             const cancelled: IWebSocketData = {code: -1, msg: "", data: null};
             return cancelled;
         }
+        notifyOSSWrite(url, data, res2?.code);
         if (process) {
             processMessage(res2);
         }

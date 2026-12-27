@@ -69,6 +69,9 @@ interface Window {
     handleOIDCAuthError?: (message: string) => void;
     __youthLanSyncResolve?: (reqId: string, payload: string) => void;
     __youthOSSSyncResolve?: (reqId: string, payload: string) => void;
+    __youthOSSChanged?: (delay: number) => void;
+    __youthOSSBackground?: () => void;
+    __youthOSSBeforeExit?: () => Promise<void>;
     __youthCloudBackupResolve?: (reqId: string, payload: string) => void;
     DOMPurify: {
         sanitize(dirty: string, options?: any): string;

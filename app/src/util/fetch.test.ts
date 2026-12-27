@@ -77,6 +77,24 @@ const loadSyncNoticeProcessor = () => {
     return {processMessage: exports.processMessage, displayed};
 };
 
+it("only acknowledged document and table writes trigger OSS sync", async () => {
+    let code = 0;
+    const e = loadFetchPost(async () => new Response(JSON.stringify({code, msg: "", data: []}), {headers: {"content-type": "application/json"}}));
+    const delays: number[] = [];
+    Object.assign(e.windowState, {__youthOSSChanged: (delay: number) => delays.push(delay)});
+    for (const action of ["update", "updateAttrViewCell", "insertAttrViewBlock"]) {
+        await e.fetchSyncPost("/api/transactions", {transactions: [{doOperations: [{action}]}]});
+    }
+    for (const path of ["createDoc", "moveDocs", "removeDocs", "getDoc"]) {
+        await e.fetchPost("/api/filetree/" + path, {});
+    }
+    await e.fetchSyncPost("/api/av/renderAttributeView", {});
+    await e.fetchSyncPost("/api/sync/youthOSSSyncRun", {});
+    code = -1;
+    await e.fetchSyncPost("/api/filetree/removeDoc", {});
+    assert.deepEqual(delays, [5000, 3000, 3000, 3000, 3000, 3000]);
+});
+
 it("editing transport attaches the live main window and schedules HTTP only after acknowledging the save", async () => {
     const job = {id: "task", avID: "database", blockID: "carrier", sequence: 1};
     const state = loadFetchPost(async (_url, options) => {

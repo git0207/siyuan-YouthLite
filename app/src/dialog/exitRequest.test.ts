@@ -8,7 +8,7 @@ const compiled = transpileModule(readFileSync("src/dialog/exitRequest.ts", "utf8
     compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2021},
 }).outputText;
 
-const fixture = (mobile = false) => {
+const fixture = (mobile = false, beforeExit?: () => Promise<void>) => {
     let resolve: (value: unknown) => void;
     let reject: (error: Error) => void;
     let expire: () => void;
@@ -33,7 +33,8 @@ const fixture = (mobile = false) => {
             },
             clearTimeout: (timer: number) => timers.delete(timer),
             addEventListener: (type: string, listener: (event: Event) => void) => inputListeners.set(type, listener),
-            removeEventListener: (type: string) => inputListeners.delete(type)},
+            removeEventListener: (type: string) => inputListeners.delete(type),
+            __youthOSSBeforeExit: beforeExit},
         console: {warn: () => {}},
         require: (name: string) => {
             if (name === "../util/functions") return {isMobile: () => mobile};
@@ -223,4 +224,33 @@ test("network failure, timeout and invalid responses preserve the host and allow
         await state.request({}, () => assert.fail("duplicate retry"));
         assert.equal(responses.length, 1);
     }
+});
+
+test("normal exit runs OSS pre-exit sync before calling system exit, while force exit skips it", async () => {
+    const order: string[] = [];
+    let releaseBeforeExit: () => void;
+    const state = fixture(false, () => {
+        order.push("beforeExit");
+        return new Promise<void>(resolve => { releaseBeforeExit = resolve; });
+    });
+    const pending = state.request({force: false, setCurrentWorkspace: true}, () => order.push("done"));
+    await Promise.resolve();
+    assert.deepEqual(order, ["beforeExit"]);
+    assert.equal(state.requests.length, 0);
+    releaseBeforeExit();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.requests.length, 1);
+    state.resolve({code: 0});
+    await pending;
+    assert.deepEqual(order, ["beforeExit", "done"]);
+
+    const forcedOrder: string[] = [];
+    const forced = fixture(false, async () => { forcedOrder.push("beforeExit"); });
+    const forcedPending = forced.request({force: true, setCurrentWorkspace: true}, () => forcedOrder.push("done"));
+    await Promise.resolve();
+    assert.deepEqual(forcedOrder, []);
+    assert.equal(forced.requests.length, 1);
+    forced.resolve({code: 0});
+    await forcedPending;
+    assert.deepEqual(forcedOrder, ["done"]);
 });
