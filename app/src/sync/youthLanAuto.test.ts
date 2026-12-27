@@ -11,6 +11,7 @@ type AUTO = {
     runYouthLanSync: (trigger: "auto" | "manual", decisions?: string[]) => Promise<any>;
     refreshYouthLanPair: () => Promise<any>;
     importYouthLanPair: (content: string) => Promise<any>;
+    setYouthLanAutoEnabled: (enabled: boolean) => void;
     getYouthLanBridge: () => {sync: (decisions: string[]) => Promise<any>};
     getYouthLanState: () => any;
 };
@@ -206,4 +207,50 @@ test("desktop bridge calls the local kernel HTTP endpoints", async () => {
     assert.deepEqual(env.syncCalls, [["remote:" + ticket]]);
     assert.deepEqual(env.calls.filter((url) => url.startsWith("/api/sync/")),
         ["/api/sync/youthLanPairStatus", "/api/sync/youthLanSync"]);
+});
+
+test("disabling auto sync cancels timers and suppresses focus, visibility and online retries", async () => {
+    const env = loadModule();
+    env.exports.startYouthLanAutoSync();
+    env.exports.setYouthLanAutoEnabled(false);
+    assert.equal(env.exports.getYouthLanState().autoEnabled, false);
+    assert.equal(env.timers.size, 0);
+    env.windowListeners.focus[0]();
+    env.windowListeners.online[0]();
+    env.documentListeners.visibilitychange[0]();
+    assert.equal(env.timers.size, 0);
+    await env.nextTimer();
+    assert.equal(env.syncCalls.length, 0);
+
+    env.exports.setYouthLanAutoEnabled(true);
+    assert.equal(env.exports.getYouthLanState().autoEnabled, true);
+    assert.deepEqual([...env.timers.values()].map((timer) => timer.delay), [1000]);
+    await env.nextTimer();
+    assert.equal(env.syncCalls.length, 1);
+});
+
+test("mobile async bridge uses lanSyncWorkspaceAsync without blocking JS", async () => {
+    const env = loadModule();
+    let asyncCalled = 0;
+    env.win.JSAndroid.lanSyncWorkspaceAsync = (reqId: string, decisions: string) => {
+        asyncCalled++;
+        env.syncCalls.push(JSON.parse(decisions));
+        setImmediate(() => {
+            env.win.__youthLanSyncResolve(reqId, JSON.stringify(success));
+        });
+    };
+    const res = await env.exports.getYouthLanBridge().sync([]);
+    assert.equal(asyncCalled, 1);
+    assert.equal(res.Uploaded, 10);
+});
+
+test("focus and visibilitychange respect failure backoff when desktop host is unreachable", async () => {
+    const env = loadModule({syncResults: [{Error: "connection refused"}, success]});
+    env.exports.startYouthLanAutoSync();
+    await env.nextTimer();
+    assert.equal(env.exports.getYouthLanState().consecutiveFailures, 1);
+    assert.deepEqual([...env.timers.values()].map((timer) => timer.delay), [60_000]);
+    env.windowListeners.focus[0]();
+    env.documentListeners.visibilitychange[0]();
+    assert.deepEqual([...env.timers.values()].map((timer) => timer.delay), [60_000]);
 });

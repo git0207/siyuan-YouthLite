@@ -21,6 +21,7 @@ export type TLANTrigger = "auto" | "manual";
 
 export type TLANState = {
     running: boolean;
+    autoEnabled: boolean;
     trigger?: TLANTrigger;
     pair?: TLANPairInfo;
     pairChecked: boolean;
@@ -51,8 +52,49 @@ let lastNotifiedError = "";
 let lastNotifiedBlocked = "";
 let state: TLANState = {
     running: false,
+    autoEnabled: true,
     pairChecked: false,
     consecutiveFailures: 0,
+};
+
+type TLANPendingResolver = {
+    resolve: (raw: string) => void;
+    reject: (reason?: any) => void;
+    timer: number;
+};
+
+const androidLanPending = new Map<string, TLANPendingResolver>();
+let androidLanReqSeq = 0;
+
+const callAndroidLanSyncAsync = (decisionsJson: string, timeoutMs = 120_000): Promise<string> => {
+    if (!window.__youthLanSyncResolve) {
+        window.__youthLanSyncResolve = (reqId: string, payload: string) => {
+            const pending = androidLanPending.get(reqId);
+            if (!pending) {
+                return;
+            }
+            androidLanPending.delete(reqId);
+            window.clearTimeout(pending.timer);
+            pending.resolve(payload);
+        };
+    }
+    return new Promise<string>((resolve, reject) => {
+        const reqId = `lan_${Date.now()}_${++androidLanReqSeq}`;
+        const timerId = window.setTimeout(() => {
+            if (androidLanPending.delete(reqId)) {
+                reject(new Error("Android 局域网同步请求超时"));
+            }
+        }, timeoutMs);
+        androidLanPending.set(reqId, {resolve, reject, timer: timerId});
+        try {
+            window.JSAndroid.lanSyncWorkspaceAsync!(reqId, decisionsJson);
+        } catch (err) {
+            if (androidLanPending.delete(reqId)) {
+                window.clearTimeout(timerId);
+            }
+            reject(err);
+        }
+    });
 };
 
 const errorText = (error: unknown): string => {
@@ -68,6 +110,7 @@ const loadSavedState = () => {
         if (saved && typeof saved === "object") {
             state.lastSuccessAt = typeof saved.lastSuccessAt === "number" ? saved.lastSuccessAt : undefined;
             state.lastSummary = typeof saved.lastSummary === "string" ? saved.lastSummary : undefined;
+            state.autoEnabled = typeof saved.autoEnabled === "boolean" ? saved.autoEnabled : true;
         }
     } catch (error) {
         // 本地显示状态损坏时不影响同步。
@@ -78,7 +121,11 @@ const persistState = () => {
     if (!window.siyuan.storage) {
         window.siyuan.storage = {};
     }
-    const saved = {lastSuccessAt: state.lastSuccessAt, lastSummary: state.lastSummary};
+    const saved = {
+        lastSuccessAt: state.lastSuccessAt,
+        lastSummary: state.lastSummary,
+        autoEnabled: state.autoEnabled,
+    };
     window.siyuan.storage[STORAGE_KEY] = saved;
     setStorageVal(STORAGE_KEY, saved);
 };
@@ -121,15 +168,56 @@ const postDesktopLAN = async (url: string, data: Record<string, any>): Promise<s
     return typeof response.data === "string" ? response.data : JSON.stringify(response.data);
 };
 
+export const setYouthLanAutoEnabled = (enabled: boolean) => {
+    const next = Boolean(enabled);
+    if (state.autoEnabled === next) {
+        return;
+    }
+    if (!next) {
+        if (timer !== undefined) {
+            window.clearTimeout(timer);
+            timer = undefined;
+        }
+        lastNotifiedError = "";
+        state = {
+            ...state,
+            autoEnabled: false,
+            lastError: undefined,
+            consecutiveFailures: 0,
+            nextAttemptAt: undefined,
+        };
+        persistState();
+        notify();
+        return;
+    }
+    state = {
+        ...state,
+        autoEnabled: true,
+        lastError: undefined,
+        consecutiveFailures: 0,
+    };
+    persistState();
+    notify();
+    if (started) {
+        scheduleNext(1000);
+    }
+};
+
 const mobileBridge = (): TLANBridge | null => {
     const bridge = window.JSAndroid;
-    if (!bridge?.lanPairStatus || !bridge.lanImportPair || !bridge.lanSyncWorkspace || !bridge.lanReadRecovery) {
+    if (!bridge?.lanPairStatus || !bridge.lanImportPair || (!bridge.lanSyncWorkspaceAsync && !bridge.lanSyncWorkspace) || !bridge.lanReadRecovery) {
         return null;
     }
     return {
         pairStatus: async () => parseBridgeResult<TLANPairInfo>(bridge.lanPairStatus!()),
         importPair: async (content) => parseBridgeResult<TLANPairInfo>(bridge.lanImportPair!(content)),
-        sync: async (decisions) => parseBridgeResult<TLANResult>(bridge.lanSyncWorkspace!(JSON.stringify(decisions))),
+        sync: async (decisions) => {
+            const payload = JSON.stringify(decisions);
+            if (bridge.lanSyncWorkspaceAsync) {
+                return parseBridgeResult<TLANResult>(await callAndroidLanSyncAsync(payload));
+            }
+            return parseBridgeResult<TLANResult>(bridge.lanSyncWorkspace!(payload));
+        },
         readRecovery: async (ticket) => parseBridgeResult<TLANRecovery>(bridge.lanReadRecovery!(ticket)),
     };
 };
@@ -273,7 +361,12 @@ export const runYouthLanSync = async (trigger: TLANTrigger, decisions: string[] 
 };
 
 const scheduleNext = (overrideDelay?: number) => {
-    if (!started) {
+    if (!started || !state.autoEnabled) {
+        if (timer !== undefined) {
+            window.clearTimeout(timer);
+            timer = undefined;
+        }
+        state.nextAttemptAt = undefined;
         return;
     }
     if (timer !== undefined) {
@@ -300,6 +393,9 @@ const scheduleNext = (overrideDelay?: number) => {
 };
 
 const autoCycle = async () => {
+    if (!state.autoEnabled) {
+        return;
+    }
     if (document.visibilityState === "hidden") {
         return;
     }
@@ -344,12 +440,23 @@ export const startYouthLanAutoSync = () => {
     }
     started = true;
     loadSavedState();
+    const wakeIfReady = (respectBackoff: boolean) => {
+        if (!state.autoEnabled) {
+            return;
+        }
+        if (respectBackoff && state.consecutiveFailures > 0 && state.nextAttemptAt && Date.now() < state.nextAttemptAt) {
+            return;
+        }
+        scheduleNext(800);
+    };
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-            scheduleNext(800);
+            wakeIfReady(true);
         }
     });
-    window.addEventListener("online", () => scheduleNext(800));
-    window.addEventListener("focus", () => scheduleNext(800));
-    scheduleNext(1200);
+    window.addEventListener("online", () => wakeIfReady(false));
+    window.addEventListener("focus", () => wakeIfReady(true));
+    if (state.autoEnabled) {
+        scheduleNext(1200);
+    }
 };

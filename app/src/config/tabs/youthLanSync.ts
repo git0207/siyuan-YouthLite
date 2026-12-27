@@ -9,6 +9,7 @@ import {
     readYouthLanRecovery,
     refreshYouthLanPair,
     runYouthLanSync,
+    setYouthLanAutoEnabled,
     subscribeYouthLan,
     type TLedgerColumn,
     type TLANConflict,
@@ -82,11 +83,12 @@ const formatWhen = (when?: number): string => {
 const mountYouthLanSync = (root: HTMLElement) => {
     const block = root.querySelector<HTMLElement>("#youthLanSyncBlock");
     const status = block?.querySelector<HTMLElement>("#youthLanSyncStatus");
+    const autoToggle = block?.querySelector<HTMLInputElement>("#youthLanAutoEnabled");
     const importButton = block?.querySelector<HTMLButtonElement>("#youthLanImport");
     const syncButton = block?.querySelector<HTMLButtonElement>("#youthLanSync");
     const fileInput = block?.querySelector<HTMLInputElement>("#youthLanPairInput");
     const conflictArea = block?.querySelector<HTMLElement>("#youthLanSyncConflicts");
-    if (!block || !status || !importButton || !syncButton || !fileInput || !conflictArea) {
+    if (!block || !status || !autoToggle || !importButton || !syncButton || !fileInput || !conflictArea) {
         return;
     }
 
@@ -158,13 +160,16 @@ const mountYouthLanSync = (root: HTMLElement) => {
             return {text: "尚未导入配对文件。", isError: false};
         }
         if (state.pair.paused && !state.running) {
-            return {text: "本机服务未运行，已暂停自动同步。", isError: false};
+            return {text: "当前工作空间已暂停局域网自动同步。", isError: false};
         }
         if (state.blocked?.length) {
             return {text: `发现 ${state.blocked.length} 个账本冲突，请为每个账本选择采用的版本。`, isError: false};
         }
         if (state.running) {
             return {text: state.trigger === "auto" ? "正在自动同步……" : "正在同步，请稍候……", isError: false};
+        }
+        if (!state.autoEnabled) {
+            return {text: `已关闭局域网自动同步（保留配对 ${state.pair.address || "未知地址"}，可随时重新开启或手动点击「立即同步」）。`, isError: false};
         }
         if (state.lastError) {
             return {text: `上次同步失败（${formatWhen(state.lastAttemptAt)}）：${state.lastError}`, isError: true};
@@ -184,6 +189,7 @@ const mountYouthLanSync = (root: HTMLElement) => {
         const info = statusText(state);
         status.textContent = info.text;
         status.classList.toggle("ft__error", info.isError);
+        autoToggle.checked = state.autoEnabled;
         importButton.disabled = state.running;
         syncButton.disabled = state.running;
         renderConflicts(state);
@@ -192,6 +198,10 @@ const mountYouthLanSync = (root: HTMLElement) => {
 
     unsubscribe = subscribeYouthLan(render);
     render(getYouthLanState());
+
+    autoToggle.addEventListener("change", () => {
+        setYouthLanAutoEnabled(autoToggle.checked);
+    });
 
     importButton.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
@@ -252,6 +262,12 @@ export const registerYouthLanSyncGroup = (tab: SettingTabBuilder) => {
             <div class="b3-label__text"><b>局域网同步（电脑 ↔ 手机）</b></div>
             <div class="b3-label__text" id="youthLanSyncStatus">正在检查配对状态……</div>
             <div class="b3-label__text">自动同步：打开、切回应用、网络恢复时触发；前台每 60 秒检查一次。</div>
+            <div class="fn__hr--small"></div>
+            <label class="fn__flex fn__flex-center">
+                <input class="b3-switch" id="youthLanAutoEnabled" type="checkbox" checked>
+                <div class="fn__space"></div>
+                <span class="b3-label__text">启用局域网自动同步（关闭后保留配对文件，不再后台轮询连接）</span>
+            </label>
             <input class="fn__none" id="youthLanPairInput" type="file" accept=".json,application/json">
         </div>
         <div class="fn__space"></div>
