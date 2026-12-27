@@ -12,7 +12,49 @@ import (
 	"testing"
 
 	"github.com/siyuan-note/siyuan/kernel/backuprepo"
+	"github.com/siyuan-note/siyuan/kernel/util"
 )
+
+func resetCloudBackupTestState(t *testing.T) {
+	t.Helper()
+	if Conf == nil {
+		Conf = &AppConf{Lang: "zh_CN"}
+	}
+	if util.Langs == nil {
+		util.Langs = map[string]map[int]string{}
+	}
+	if util.Langs[Conf.Lang] == nil {
+		util.Langs[Conf.Lang] = map[int]string{
+			158: "walk %s",
+			159: "files %d/%d",
+			160: "upsert %d",
+			161: "upsert %d/%d",
+		}
+	}
+	cloudBackupMu.Lock()
+	cloudBackupRunning = false
+	cloudBackupProg = backuprepo.BackupProgress{}
+	cloudBackupLastAt = 0
+	cloudBackupLastErr = ""
+	cloudBackupLastRes = nil
+	cloudRestoreRunning = false
+	cloudRestoreProg = backuprepo.RestoreProgress{}
+	cloudRestoreLastAt = 0
+	cloudRestoreLastErr = ""
+	cloudRestoreLastRes = nil
+	cloudBackupMu.Unlock()
+}
+
+func writeModelTestFile(t *testing.T, root, rel string, data []byte) {
+	t.Helper()
+	abs := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(abs, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestStep32Discover(t *testing.T) {
 	store, err := backuprepo.NewLocalDirStore(t.TempDir())
