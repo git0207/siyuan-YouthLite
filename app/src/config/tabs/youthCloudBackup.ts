@@ -1310,27 +1310,47 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     </label>
     <div class="b3-label__text ft__breakword" id="youthDailyStatus" role="status"></div>
     <div class="fn__hr"></div>
-    <div class="fn__flex">
-        <input class="b3-text-field fn__flex-1" id="youthCloudRegion" placeholder="Region，如 cn-chengdu">
-        <div class="fn__space"></div>
-        <input class="b3-text-field fn__flex-1" id="youthCloudEndpoint" placeholder="Endpoint，如 oss-cn-chengdu.aliyuncs.com">
-        <div class="fn__space"></div>
-        <input class="b3-text-field fn__flex-1" id="youthCloudBucket" placeholder="私有 Bucket 名称">
+    <div class="fn__flex" style="flex-wrap:wrap;gap:10px">
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:160px">
+            <span class="ft__smaller ft__on-surface">区域（Region）</span>
+            <input class="b3-text-field fn__block" id="youthCloudRegion" placeholder="如 cn-chengdu">
+        </label>
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:200px">
+            <span class="ft__smaller ft__on-surface">Endpoint（访问域名）</span>
+            <input class="b3-text-field fn__block" id="youthCloudEndpoint" placeholder="如 oss-cn-chengdu.aliyuncs.com">
+        </label>
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:160px">
+            <span class="ft__smaller ft__on-surface">Bucket 名称</span>
+            <input class="b3-text-field fn__block" id="youthCloudBucket" placeholder="私有 Bucket 名称">
+        </label>
     </div>
     <div class="fn__hr"></div>
-    <div class="fn__flex">
-        <input class="b3-text-field fn__flex-1" id="youthCloudAK" type="password" autocomplete="off" placeholder="专用 RAM 子账号 AccessKey ID">
-        <div class="fn__space"></div>
-        <input class="b3-text-field fn__flex-1" id="youthCloudSK" type="password" autocomplete="off" placeholder="专用 RAM 子账号 AccessKey Secret">
+    <div class="fn__flex" style="flex-wrap:wrap;gap:10px">
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:220px">
+            <span class="ft__smaller ft__on-surface">AccessKey ID</span>
+            <input class="b3-text-field fn__block" id="youthCloudAK" type="password" autocomplete="off" placeholder="专用 RAM 子账号 AccessKey ID">
+        </label>
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:220px">
+            <span class="ft__smaller ft__on-surface">AccessKey Secret</span>
+            <input class="b3-text-field fn__block" id="youthCloudSK" type="password" autocomplete="off" placeholder="专用 RAM 子账号 AccessKey Secret">
+        </label>
     </div>
     <div class="fn__hr"></div>
-    <div class="fn__flex">
-        <input class="b3-text-field fn__flex-1" id="youthCloudPassphrase" type="password" autocomplete="off" placeholder="备份恢复密码（用于封装/解锁主密钥）">
-        <div class="fn__space"></div>
-        <input class="b3-text-field fn__flex-1" id="youthCloudPrefix" placeholder="可选前缀（正式留空，测试填 youthlite-backup-test）">
+    <div class="fn__flex" style="flex-wrap:wrap;gap:10px">
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:220px">
+            <span class="ft__smaller ft__on-surface">恢复密码</span>
+            <input class="b3-text-field fn__block" id="youthCloudPassphrase" type="password" autocomplete="off" placeholder="用于封装 / 解锁云端主密钥">
+        </label>
+        <label class="fn__flex-1" style="display:flex;flex-direction:column;gap:4px;min-width:220px">
+            <span class="ft__smaller ft__on-surface">对象前缀（可选）</span>
+            <input class="b3-text-field fn__block" id="youthCloudPrefix" placeholder="正式留空（默认 youthlite-backup）">
+        </label>
     </div>
     <div class="fn__hr"></div>
-    <input class="b3-text-field fn__block" id="youthCloudRepoID" placeholder="仓库 ID（留空自动查找）">
+    <label style="display:flex;flex-direction:column;gap:4px">
+        <span class="ft__smaller ft__on-surface">仓库 ID</span>
+        <input class="b3-text-field fn__block" id="youthCloudRepoID" placeholder="留空自动查找">
+    </label>
     <select class="b3-select fn__block fn__none" id="youthCloudRepoSelect" aria-label="选择已有云端仓库"></select>
     <div class="b3-label__text">双端请使用同一仓库 ID。留空时自动查找，发现多个仓库时请先选择。首次使用且没有仓库时才会自动创建。</div>
     <div class="fn__hr"></div>
