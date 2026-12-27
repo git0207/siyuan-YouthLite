@@ -276,7 +276,7 @@ func CloudBackupStartMobile(configJSON, memo string, fullCheck, force bool) stri
 	if strings.TrimSpace(memo) == "" {
 		memo = "Android 手动增量备份"
 	}
-	go runDesktopCloudBackupAsync(engine, store, memo, fullCheck, force)
+	go runDesktopCloudBackupAsync(engine, store, memo, fullCheck, force, false)
 	return cloudBackupJSON(CloudBackupStatus{
 		OK:        true,
 		Supported: true,

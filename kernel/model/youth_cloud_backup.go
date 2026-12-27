@@ -431,7 +431,7 @@ func CloudBackupStartDesktop(memo string, fullCheck, force bool) string {
 	st.Message = "已启动云端增量备份任务。"
 	cloudBackupMu.Unlock()
 
-	go runDesktopCloudBackupAsync(engine, store, memo, fullCheck, force)
+	go runDesktopCloudBackupAsync(engine, store, memo, fullCheck, force, true)
 	return cloudBackupJSON(st)
 }
 
@@ -453,7 +453,7 @@ func currentBackupDeviceInfo() (id, name, osName string) {
 	return id, name, osName
 }
 
-func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.ObjectStore, memo string, fullCheck, force bool) {
+func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.ObjectStore, memo string, fullCheck, force, autoRetention bool) {
 	defer logging.Recover()
 	defer func() {
 		cloudBackupMu.Lock()
@@ -501,8 +501,13 @@ func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.Obje
 		if sp, ok := store.(cloudBackupStatsProvider); ok {
 			reqStats = sp.Stats()
 		}
-		summary := &CloudBackupRunSummary{RetentionMessage: engine.AutoRetention(ctx),
-			Skipped:      true,
+		retentionMessage := ""
+		if autoRetention {
+			retentionMessage = engine.AutoRetention(ctx)
+		}
+		summary := &CloudBackupRunSummary{
+			RetentionMessage: retentionMessage,
+			Skipped:          true,
 			SnapshotID:   localSt.LastPublishedSnapshotID,
 			IndexID:      localSt.LastPublishedIndexID,
 			FinishedAt:   time.Now().UnixMilli(),
@@ -523,7 +528,10 @@ func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.Obje
 		return
 	}
 	res.ResumedPending = resumed
-	retentionMessage := engine.AutoRetention(ctx)
+	retentionMessage := ""
+	if autoRetention {
+		retentionMessage = engine.AutoRetention(ctx)
+	}
 
 	var reqStats backuprepo.StoreStats
 	if sp, ok := store.(cloudBackupStatsProvider); ok {
