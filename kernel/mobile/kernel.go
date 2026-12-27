@@ -82,11 +82,6 @@ func LANSyncActive() bool {
 	return model.LANSyncActive()
 }
 
-// CloudBackupIsLANIsolated 返回当前移动端工作空间是否处于恢复副本同步隔离状态。
-func CloudBackupIsLANIsolated() bool {
-	return model.CloudBackupIsLANIsolated()
-}
-
 // CloudBackupStatus 返回移动端云端备份状态、实时进度与隔离信息 JSON（立即返回）。
 func CloudBackupStatus(publicConfigJSON string) string {
 	return model.CloudBackupStatusMobile(publicConfigJSON)

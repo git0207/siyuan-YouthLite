@@ -74,7 +74,6 @@ type CloudBackupSnapshotManifest = {
     deduplicatedFiles: number;
     deduplicatedChunks: number;
     uploadedBytes: number;
-    lastLANSyncAt?: number;
 };
 
 type CloudBackupRestoreResult = {

@@ -33,7 +33,6 @@ type MobileCloudBackupConfig struct {
 	DeviceID        string `json:"deviceID,omitempty"`
 	DeviceName      string `json:"deviceName,omitempty"`
 	DeviceOS        string `json:"deviceOS,omitempty"`
-	LastLANSyncAt   int64  `json:"lastLANSyncAt,omitempty"`
 }
 
 // MobileCloudBackupConfigureResult 仅返回给 Android 原生层，由原生层用 Keystore 加密保存 MasterKeyBase64 并剥离后再返回前端。
@@ -436,9 +435,4 @@ func CloudBackupFormatRecoveryKeyMobile(repoID, masterKeyBase64 string) string {
 		return ""
 	}
 	return out
-}
-
-// CloudBackupIsLANIsolated 返回当前工作空间是否处于云端恢复副本同步隔离状态。
-func CloudBackupIsLANIsolated() bool {
-	return backuprepo.IsLANIsolated(util.WorkspaceDir)
 }

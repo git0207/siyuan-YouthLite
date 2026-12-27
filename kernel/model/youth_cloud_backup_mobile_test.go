@@ -224,7 +224,7 @@ func TestStep29CrossDeviceWindowsAndAndroidBackupRestore(t *testing.T) {
 	resetCloudBackupTestState(t)
 	util.WorkspaceDir = androidRestoredWinDir
 	util.DataDir = filepath.Join(androidRestoredWinDir, "data")
-	if !CloudBackupIsLANIsolated() {
+	if !backuprepo.IsLANIsolated(util.WorkspaceDir) {
 		t.Fatal("expected Android restored workspace to remain LAN-isolated after restart")
 	}
 
