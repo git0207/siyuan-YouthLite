@@ -36,6 +36,9 @@ const canEditCalendar = (protyle: IProtyle) => !protyle.disabled && !window.siyu
 
 export const refreshCalendarReadonly = (protyle: IProtyle) => {
     protyle.wysiwyg.element.querySelectorAll<HTMLElement>('.av[data-av-type="calendar"]').forEach(blockElement => {
+        if (blockElement.dataset.mobileSummary === "true") {
+            return;
+        }
         const data = getAVData(blockElement);
         if (data?.viewType === "calendar") {
             void renderCalendar(blockElement, protyle, data);

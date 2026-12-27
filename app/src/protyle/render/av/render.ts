@@ -85,6 +85,7 @@ import {replaceAVContainer} from "./container";
 import {updateFrozenColumns} from "./frozenColumns";
 import {updateAVTableColumnWidths} from "./columnWidth";
 import {getAVRelationHost} from "./host";
+import {renderMobileAVSummary} from "./mobileSummary";
 
 interface IIds {
     groupId: string,
@@ -635,11 +636,12 @@ export const avRender = async (element: Element, protyle: IProtyle, cb?: (data: 
         const renderToken = inheritedRenderToken || beginAVRender(e, {preserveAVMetadata: true, preserveManualAutomation: true});
         disposeAVColumnWindow(e);
 
-        if (e.getAttribute("data-av-type") === "gallery") {
+        const useMobileSummary = isMobile() && !relationHost;
+        if (!useMobileSummary && e.getAttribute("data-av-type") === "gallery") {
             await renderGallery({blockElement: e, protyle, cb, renderAll, data: avData, automaticRefresh, renderToken});
             continue;
         }
-        if (e.getAttribute("data-av-type") === "kanban") {
+        if (!useMobileSummary && e.getAttribute("data-av-type") === "kanban") {
             await renderKanban({blockElement: e, protyle, cb, renderAll, data: avData, automaticRefresh, renderToken});
             continue;
         }
@@ -738,10 +740,11 @@ export const avRender = async (element: Element, protyle: IProtyle, cb?: (data: 
             const standalone = protyle.block.action?.includes(Constants.CB_GET_AV_NO_CREATE);
             const common = {
                 nested,
-                calendarRange: getCalendarRequestRange(e, locateParams?.viewID || undefined),
+                calendarRange: useMobileSummary ? undefined : getCalendarRequestRange(e, locateParams?.viewID || undefined),
                 id: e.getAttribute("data-av-id"),
                 blockID: relationHost ? relationHost.sourceBlockID : standalone ? "" : e.getAttribute("data-node-id"),
-                viewID: relationHost ? relationHost.viewID : locateParams?.viewID || (window.siyuan.isPublish ? getPublishAVView(e) :
+                viewID: relationHost ? relationHost.viewID : (useMobileSummary ? getReadonlyAVView(e) : "") ||
+                    locateParams?.viewID || (window.siyuan.isPublish ? getPublishAVView(e) :
                     protyle.disabled ? getReadonlyAVView(e) : ""),
             };
             const paging = {
@@ -809,6 +812,10 @@ export const avRender = async (element: Element, protyle: IProtyle, cb?: (data: 
         prepareAVLocate(e, data, resetData);
         if (data.view.nested && !data.pendingHTTPTemplates?.length) {
             prepareSubItemsViewport(e, data, resetData.virtualData);
+        }
+        if (useMobileSummary) {
+            renderMobileAVSummary({blockElement: e, protyle, data, cb});
+            continue;
         }
         if (data.viewType === "calendar") {
             await renderCalendar(e, protyle, data, cb);

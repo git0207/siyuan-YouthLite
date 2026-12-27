@@ -54,6 +54,7 @@ import {unicode2Emoji} from "../../../emoji";
 import dayjs from "dayjs";
 import {openCalcMenu} from "./calc";
 import {avRender, initUnfoldedGroupTables, setAVGroupFolded as setGroupFolded} from "./render";
+import {handleMobileAVSummaryClick} from "./mobileSummary";
 import {addView, openViewMenu} from "./view";
 import {isOnlyMeta, writeBlockDOMClipboard, writeText} from "../../util/compatibility";
 import {selectAVItemRange, setAVItemAnchor} from "./rangeSelect";
@@ -461,6 +462,11 @@ export const avClick = (protyle: IProtyle, event: MouseEvent & { target: HTMLEle
     const blockElement = getAVHost(cellElement || event.target);
     if (!blockElement) {
         return false;
+    }
+    if (blockElement.dataset.mobileSummary === "true") {
+        return handleMobileAVSummaryClick(protyle, blockElement, event, (el, p) => {
+            void avRender(el, p);
+        });
     }
     prepareAVColumnWindow(blockElement);
     if (hasClosestByClassName(event.target, "av__title")) {
@@ -981,6 +987,9 @@ export const avContextmenu = (protyle: IProtyle, rowElement: HTMLElement | undef
     }
     const blockElement = options?.blockElement || (rowElement ? getAVHost(rowElement) : undefined);
     if (!blockElement) {
+        return false;
+    }
+    if (blockElement.dataset.mobileSummary === "true") {
         return false;
     }
     prepareAVColumnWindow(blockElement);
