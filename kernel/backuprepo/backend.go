@@ -34,7 +34,7 @@ var (
 	ErrTargetNotEmpty       = errors.New("restore target workspace already exists and is not empty")
 	ErrInsufficientDiskSpace = errors.New("目标磁盘可用空间不足，已中止恢复以保护现有数据")
 	ErrEmptyWorkspace       = errors.New("workspace data directory has no files to back up")
-	ErrRestoreLANIsolated = errors.New("当前工作空间来自云端恢复副本，已隔离局域网同步；请核对数据并明确解除隔离后再同步")
+	ErrRestoreLANIsolated = errors.New("当前工作空间来自云端恢复副本，已隔离双向同步；请核对数据并明确解除隔离后再同步")
 )
 
 // ObjectMeta 描述云端对象的键与字节大小。

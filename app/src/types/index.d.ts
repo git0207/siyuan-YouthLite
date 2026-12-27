@@ -67,7 +67,6 @@ interface CSSStyleDeclarationElectron extends CSSStyleDeclaration {
 interface Window {
     handleOIDCCallback?: (callbackURL: string) => void;
     handleOIDCAuthError?: (message: string) => void;
-    __youthLanSyncResolve?: (reqId: string, payload: string) => void;
     __youthOSSSyncResolve?: (reqId: string, payload: string) => void;
     __youthOSSChanged?: (delay: number) => void;
     __youthOSSBackground?: () => void;
@@ -240,11 +239,6 @@ interface Window {
         sendNotification(channel: string, title: string, body: string, delayInSeconds: number): number
         cancelNotification(id: number): void
         logInputEvent?(details: string): void
-        lanPairStatus?(): string
-        lanImportPair?(content: string): string
-        lanSyncWorkspace?(decisionsJson: string): string
-        lanSyncWorkspaceAsync?(reqId: string, decisionsJson: string): void
-        lanReadRecovery?(ticket: string): string
         cloudBackupStatus?(): string
         cloudBackupTestAsync?(reqId: string, payloadJson: string): void
         cloudBackupConfigureAsync?(reqId: string, payloadJson: string): void

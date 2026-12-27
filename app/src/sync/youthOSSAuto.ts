@@ -3,7 +3,11 @@ import {getAllEditor} from "../layout/getAll";
 import {flushPendingEditorSaves, getEditorSaveFailureVersion} from "../protyle/util/editorSave";
 import {setStorageVal} from "../protyle/util/compatibility";
 import {showMessage} from "../dialog/message";
-import {getYouthLanState, setYouthLanAutoEnabled, type TLANConflict, type TLANRecovery} from "./youthLanAuto";
+
+export type TLedgerColumn = {key?: {type?: string; name?: string}; values?: Array<any>};
+export type TLedgerDoc = {keyValues?: TLedgerColumn[]};
+export type TOSSConflict = {Path: string; Backup: string; Ticket: string; Rows: string[]};
+export type TOSSRecovery = {base?: TLedgerDoc; local?: TLedgerDoc; remote?: TLedgerDoc; Error?: string};
 
 export type TOSSSyncResult = {
     Upserts: number;
@@ -17,7 +21,7 @@ export type TOSSSyncResult = {
     HeadIndexID?: string;
     RetryCount?: number;
     Merged?: string[] | null;
-    Blocked?: TLANConflict[] | null;
+    Blocked?: TOSSConflict[] | null;
     Error?: string;
 };
 
@@ -49,7 +53,7 @@ export type TOSSSyncState = {
     lastError?: string;
     lastSummary?: string;
     headSeq?: number;
-    blocked?: TLANConflict[] | null;
+    blocked?: TOSSConflict[] | null;
     consecutiveFailures: number;
     nextAttemptAt?: number;
 };
@@ -58,7 +62,7 @@ type TOSSSyncBridge = {
     isAndroid: boolean;
     status(): Promise<TOSSSyncStatusInfo>;
     sync(decisions: string[]): Promise<TOSSSyncResult>;
-    readRecovery(ticket: string): Promise<TLANRecovery>;
+    readRecovery(ticket: string): Promise<TOSSRecovery>;
 };
 
 const STORAGE_KEY = "youthOSSSyncAutoState";
@@ -209,7 +213,7 @@ const mobileBridge = (): TOSSSyncBridge | null => {
         isAndroid: true,
         status: async () => parseBridgeResult<TOSSSyncStatusInfo>(bridge.ossSyncStatus!()),
         sync: async (decisions) => parseBridgeResult<TOSSSyncResult>(await callAndroidOSSSyncAsync(JSON.stringify(decisions))),
-        readRecovery: async (ticket) => parseBridgeResult<TLANRecovery>(bridge.ossSyncReadRecovery!(ticket)),
+        readRecovery: async (ticket) => parseBridgeResult<TOSSRecovery>(bridge.ossSyncReadRecovery!(ticket)),
     };
 };
 
@@ -217,7 +221,7 @@ const desktopBridge: TOSSSyncBridge = {
     isAndroid: false,
     status: async () => parseBridgeResult<TOSSSyncStatusInfo>(await postDesktopOSS("/api/sync/youthOSSSyncStatus", {})),
     sync: async (decisions) => parseBridgeResult<TOSSSyncResult>(await postDesktopOSS("/api/sync/youthOSSSyncRun", {decisionsJson: JSON.stringify(decisions)})),
-    readRecovery: async (ticket) => parseBridgeResult<TLANRecovery>(await postDesktopOSS("/api/sync/youthOSSSyncReadRecovery", {ticket})),
+    readRecovery: async (ticket) => parseBridgeResult<TOSSRecovery>(await postDesktopOSS("/api/sync/youthOSSSyncReadRecovery", {ticket})),
 };
 
 export const getYouthOSSSyncBridge = (): TOSSSyncBridge => mobileBridge() || desktopBridge;
@@ -287,11 +291,6 @@ export const setYouthOSSAutoEnabled = (enabled: boolean) => {
         persistState();
         notify();
         return;
-    }
-    // 开启 OSS 自动双向同步时，自动暂停旧的局域网自动同步，避免双通道同时争抢工作空间锁。
-    if (getYouthLanState().autoEnabled) {
-        setYouthLanAutoEnabled(false);
-        showMessage("已开启 OSS 自动双向同步，并自动暂停局域网自动同步以避免冲突。", 5000);
     }
     state = {
         ...state,

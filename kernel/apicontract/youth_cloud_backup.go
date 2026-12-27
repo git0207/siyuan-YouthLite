@@ -43,7 +43,7 @@ type YouthCloudBackupRestoreRequest struct {
 	RecoveryKey string `json:"recoveryKey,omitempty" api:"optional"`
 }
 
-// YouthCloudBackupClearIsolationRequest 在用户核对恢复副本后显式解除当前工作空间的局域网同步隔离。
+// YouthCloudBackupClearIsolationRequest 在用户核对恢复副本后显式解除当前工作空间的同步隔离。
 type YouthCloudBackupClearIsolationRequest struct {
 	Confirm bool `json:"confirm"`
 }

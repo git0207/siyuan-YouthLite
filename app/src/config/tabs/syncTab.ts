@@ -1,7 +1,6 @@
 import {openInputDialog} from "../../dialog/inputDialog";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import type {SettingTabBuilder} from "../setting/builder";
-import {registerYouthLanSyncGroup} from "./youthLanSync";
 import {registerYouthCloudBackupGroup} from "./youthCloudBackup";
 import {Constants} from "../../constants";
 import {fetchPost, fetchSyncPost} from "../../util/fetch";
@@ -154,7 +153,6 @@ const mountRepoKey = (root: HTMLElement) => {
 };
 
 export const registerSyncTab = (tab: SettingTabBuilder) => {
-    registerYouthLanSyncGroup(tab);
     registerYouthCloudBackupGroup(tab);
     registerRepoGroup(tab);
 };

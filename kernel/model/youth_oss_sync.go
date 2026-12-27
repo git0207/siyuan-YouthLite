@@ -23,7 +23,7 @@ import (
 	"github.com/siyuan-note/eventbus"
 	"github.com/siyuan-note/logging"
 	"github.com/siyuan-note/siyuan/kernel/backuprepo"
-	"github.com/siyuan-note/siyuan/kernel/lanrepo"
+	"github.com/siyuan-note/siyuan/kernel/ledgermerge"
 	"github.com/siyuan-note/siyuan/kernel/util"
 )
 
@@ -57,7 +57,7 @@ type OSSSyncResult struct {
 	HeadSeq        int      `json:"HeadSeq"`
 	HeadIndexID    string   `json:"HeadIndexID,omitempty"`
 	RetryCount     int      `json:"RetryCount,omitempty"`
-	lanrepo.LedgerPlan
+	ledgermerge.LedgerPlan
 }
 
 // OSSSyncLocalState 持久化本工作空间已同步到的云端单调序列号，供轻量化轮询仅发 1 次 HEAD 请求。
@@ -159,9 +159,9 @@ func SyncOSSWorkspaceInProcess(ctx context.Context, opts OSSSyncOptions) (result
 
 // SyncOSSWorkspaceCore 执行一次阿里云 OSS 加密双向同步（调用方需已持有同步串行锁或处于隔离测试环境）。
 // 支持：
-//   - 恢复副本局域网/云端同步隔离保护；
+//   - 恢复副本云端同步隔离保护；
 //   - 无 DeleteObject 权限的原子 CAS 提交与自动并发冲突重试；
-//   - 复用 lanrepo.PrepareLedgers 的多维表格账本按行合并与三版本冲突选择。
+//   - 复用 ledgermerge.PrepareLedgers 的多维表格账本按行合并与三版本冲突选择。
 func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSSyncResult, err error) {
 	wsDir := strings.TrimSpace(opts.WorkspaceDir)
 	if wsDir == "" {
@@ -202,7 +202,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 			return result, err
 		}
 	}
-	// 与局域网同步保持同一安全边界：不在双端间自动分发可执行插件、挂件、主题、图标与代码片段。
+	// 不在双端间自动分发可执行插件、挂件、主题、图标与代码片段。
 	ignore = append(ignore, "/plugins/**", "/widgets/**", "/themes/**", "/icons/**", "/storage/petal/**", "/storage/snippets/**")
 
 	root := ossVaultRoot(wsDir, opts.RepoID)
@@ -299,7 +299,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 	var (
 		changes  *dejavu.MergeResult
 		stat     *dejavu.TrafficStat
-		plan     lanrepo.LedgerPlan
+		plan     ledgermerge.LedgerPlan
 		current  *entity.Index
 		retries  int
 		start    = time.Now()
@@ -358,7 +358,7 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 		if err != nil {
 			return result, err
 		}
-		plan, err = lanrepo.PrepareLedgers(repo, current, dataDir, ossSyncRootDir(wsDir), opts.Decisions)
+		plan, err = ledgermerge.PrepareLedgers(repo, current, dataDir, ossSyncRootDir(wsDir), opts.Decisions)
 		if err != nil {
 			return result, err
 		}

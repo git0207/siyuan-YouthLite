@@ -16,7 +16,7 @@ import (
 )
 
 // BackupIgnoreLines 定义经独立审核的云端备份排除规则。
-// 注意：刻意不读取工作空间内的 /.siyuan/syncignore，防止用户为局域网同步设置的排除项导致重要笔记漏备。
+// 注意：刻意不读取工作空间内的 /.siyuan/syncignore，防止用户为同步设置的排除项导致重要笔记漏备。
 func BackupIgnoreLines() []string {
 	return []string{
 		// 根目录旧版同步配置（笔记本各自的 /<boxID>/.siyuan/conf.json 会被保留）

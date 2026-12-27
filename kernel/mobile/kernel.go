@@ -6,7 +6,6 @@ package mobile
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -83,62 +82,7 @@ func LANSyncActive() bool {
 	return model.LANSyncActive()
 }
 
-type lanSyncMobileResult struct {
-	model.LANResult
-	Error string `json:"Error,omitempty"`
-}
-
-// LANSyncWorkspace 在已运行的移动端内核中执行一次手动局域网同步，返回 JSON。
-// decisionsJSON 为 JSON 字符串数组，例如 ["remote:<ticket>", "local:<ticket>"]。
-func LANSyncWorkspace(pairPath, decisionsJSON string) string {
-	var decisions []string
-	if decisionsJSON != "" {
-		if err := json.Unmarshal([]byte(decisionsJSON), &decisions); err != nil {
-			return `{"Error":"invalid LAN decisions JSON"}`
-		}
-	}
-	result, err := model.SyncLANWorkspaceInProcess(pairPath, decisions)
-	out := lanSyncMobileResult{LANResult: result}
-	if err != nil {
-		logging.LogErrorf("mobile LAN sync failed: %s", err)
-		out.Error = err.Error()
-	}
-	data, err := json.Marshal(out)
-	if err != nil {
-		return `{"Error":"encode LAN sync result failed"}`
-	}
-	return string(data)
-}
-
-// LANReadRecovery 返回指定冲突账本的三份 JSON 备份，供移动端对比后选择版本。
-func LANReadRecovery(ticket string) string {
-	if len(ticket) != 64 {
-		return `{"Error":"invalid LAN conflict ticket"}`
-	}
-	if _, err := hex.DecodeString(ticket); err != nil {
-		return `{"Error":"invalid LAN conflict ticket"}`
-	}
-	root := filepath.Join(util.WorkspaceDir, "lan-repo", "recovery", ticket)
-	out := map[string]any{}
-	for _, name := range []string{"base", "local", "remote"} {
-		raw, err := os.ReadFile(filepath.Join(root, name+".json"))
-		if err != nil {
-			return `{"Error":"read LAN conflict backup failed"}`
-		}
-		var doc any
-		if err = json.Unmarshal(raw, &doc); err != nil {
-			return `{"Error":"decode LAN conflict backup failed"}`
-		}
-		out[name] = doc
-	}
-	data, err := json.Marshal(out)
-	if err != nil {
-		return `{"Error":"encode LAN conflict backup failed"}`
-	}
-	return string(data)
-}
-
-// CloudBackupIsLANIsolated 返回当前移动端工作空间是否处于恢复副本局域网同步隔离状态。
+// CloudBackupIsLANIsolated 返回当前移动端工作空间是否处于恢复副本同步隔离状态。
 func CloudBackupIsLANIsolated() bool {
 	return model.CloudBackupIsLANIsolated()
 }
@@ -173,7 +117,7 @@ func CloudBackupRestoreStart(configJSON, deviceID, snapshotID, targetDir, passph
 	return model.CloudBackupRestoreStartMobile(configJSON, deviceID, snapshotID, targetDir, passphrase, recoveryKey)
 }
 
-// CloudBackupClearLANIsolation 在用户核对恢复副本后显式解除当前工作空间的局域网同步隔离。
+// CloudBackupClearLANIsolation 在用户核对恢复副本后显式解除当前工作空间的同步隔离。
 func CloudBackupClearLANIsolation(confirm bool) string {
 	return model.CloudBackupClearLANIsolationDesktop(confirm)
 }

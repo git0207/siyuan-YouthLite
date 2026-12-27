@@ -114,7 +114,7 @@ type RestoreResult struct {
 }
 
 // RestoreWorkspace 在完全不依赖原工作空间及原本地仓库的前提下，将指定历史快照恢复到全新隔离目录。
-// 全流程采用临时暂存目录 -> 下载并逐块解密校验 -> Dejavu.Checkout -> 落盘复核 -> 写入 LAN 隔离标记 -> 原子切换。
+// 全流程采用临时暂存目录 -> 下载并逐块解密校验 -> Dejavu.Checkout -> 落盘复核 -> 写入 同步隔离标记 -> 原子切换。
 // 任意阶段失败或中断均自动清理暂存目录，不产生半成品工作空间，不影响正式工作空间。
 func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -389,8 +389,8 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		emit(RestoreProgress{Phase: "verifying", Done: i + 1, Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在复核已恢复文件的完整性……"})
 	}
 
-	// 8. 清理临时还原仓库，并在切换前写入持久化工作空间级局域网同步隔离标记。
-	emit(RestoreProgress{Phase: "finalizing", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在写入局域网同步隔离标记并完成切换……"})
+	// 8. 清理临时还原仓库，并在切换前写入持久化工作空间级同步隔离标记。
+	emit(RestoreProgress{Phase: "finalizing", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "正在写入同步隔离标记并完成切换……"})
 	for _, tmpSub := range []string{stagingRepoDir, stagingHistoryDir, stagingTempDir} {
 		if err = os.RemoveAll(tmpSub); err != nil {
 			return nil, err
@@ -420,7 +420,7 @@ func RestoreWorkspace(ctx context.Context, opts RestoreOptions) (*RestoreResult,
 		return nil, err
 	}
 	cleanupStaging = false
-	emit(RestoreProgress{Phase: "completed", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "隔离恢复完成，新工作空间已自动隔离局域网同步。"})
+	emit(RestoreProgress{Phase: "completed", Done: len(expectedFiles), Total: len(expectedFiles), DownloadedBytes: downloadedBytes, Message: "隔离恢复完成，新工作空间已自动隔离双向同步。"})
 
 	return &RestoreResult{
 		TargetWorkspaceDir: targetAbs,

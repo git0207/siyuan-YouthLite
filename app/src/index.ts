@@ -46,7 +46,6 @@ import {
 } from "./dialog/processSystem";
 import {progressLoading} from "./dialog/progress";
 import {syncCheckoutProgress} from "./sync/checkoutProgress";
-import {startYouthLanAutoSync} from "./sync/youthLanAuto";
 import {createCloudBackupBridge} from "./config/tabs/youthCloudBackup";
 import {startYouthDailyBackup} from "./sync/youthDailyBackup";
 import {startYouthOSSAutoSync} from "./sync/youthOSSAuto";
@@ -395,7 +394,6 @@ export class App {
                     window.siyuan.isReady = true;
                     mainWs.flushMainMessages();
                     bootSync();
-                    startYouthLanAutoSync();
                     startYouthOSSAutoSync();
                     if (!isBrowser() || window.JSAndroid?.cloudBackupStatus) {
                         startYouthDailyBackup(createCloudBackupBridge());

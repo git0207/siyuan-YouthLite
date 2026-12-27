@@ -83,7 +83,7 @@ func mobileDeviceInfo(cfg MobileCloudBackupConfig) (id, name, osName string) {
 	return id, name, osName
 }
 
-// CloudBackupStatusMobile 返回移动端云端备份的实时进度、待续传状态与局域网隔离状态。
+// CloudBackupStatusMobile 返回移动端云端备份的实时进度、待续传状态与同步隔离状态。
 // publicConfigJSON 由 Android 原生层传入非敏感配置元数据（不含 AK/SK/主密钥）。
 func CloudBackupStatusMobile(publicConfigJSON string) string {
 	var pub backuprepo.DesktopPublicConfig
@@ -427,7 +427,7 @@ func CloudBackupFormatRecoveryKeyMobile(repoID, masterKeyBase64 string) string {
 	return out
 }
 
-// CloudBackupIsLANIsolated 返回当前工作空间是否处于云端恢复副本局域网同步隔离状态。
+// CloudBackupIsLANIsolated 返回当前工作空间是否处于云端恢复副本同步隔离状态。
 func CloudBackupIsLANIsolated() bool {
 	return backuprepo.IsLANIsolated(util.WorkspaceDir)
 }

@@ -15,7 +15,7 @@ import (
 
 const lanIsolationRelativePath = "backup-repo/lan-isolation.json"
 
-// LANIsolationState 持久化在恢复出来的工作空间内，防止工作空间之外的局域网配对文件自动同步旧副本。
+// LANIsolationState 持久化在恢复出来的工作空间内，防止恢复副本意外参与双向同步。
 type LANIsolationState struct {
 	Version          int    `json:"version"`
 	Isolated         bool   `json:"isolated"`
@@ -27,12 +27,12 @@ type LANIsolationState struct {
 	Reason           string `json:"reason"`
 }
 
-// LANIsolationFilePath 返回工作空间内局域网隔离状态文件路径。
+// LANIsolationFilePath 返回工作空间内同步隔离状态文件路径。
 func LANIsolationFilePath(workspaceDir string) string {
 	return filepath.Join(workspaceDir, filepath.FromSlash(lanIsolationRelativePath))
 }
 
-// MarkLANIsolated 原子写入工作空间级局域网同步隔离标记。
+// MarkLANIsolated 原子写入工作空间级同步隔离标记。
 func MarkLANIsolated(workspaceDir string, state LANIsolationState) error {
 	if workspaceDir == "" {
 		return errors.New("workspace directory is empty")
@@ -59,7 +59,7 @@ func MarkLANIsolated(workspaceDir string, state LANIsolationState) error {
 	return writeFileAtomic(target, raw, 0600)
 }
 
-// ReadLANIsolation 读取工作空间的局域网隔离状态。不存在时返回 nil, nil。
+// ReadLANIsolation 读取工作空间的同步隔离状态。不存在时返回 nil, nil。
 func ReadLANIsolation(workspaceDir string) (*LANIsolationState, error) {
 	if workspaceDir == "" {
 		return nil, nil
@@ -89,7 +89,7 @@ func IsLANIsolated(workspaceDir string) bool {
 	return st != nil && st.Isolated
 }
 
-// CheckLANAllowed 供内核局域网同步入口统一调用，禁止恢复副本在未解除隔离前执行自动或手动同步。
+// CheckLANAllowed 供内核双向同步入口统一调用，禁止恢复副本在未解除隔离前执行自动或手动同步。
 func CheckLANAllowed(workspaceDir string) error {
 	st, err := ReadLANIsolation(workspaceDir)
 	if err != nil {
@@ -101,7 +101,7 @@ func CheckLANAllowed(workspaceDir string) error {
 	return nil
 }
 
-// ClearLANIsolation 在用户核对恢复数据并明确确认后移除工作空间级局域网同步隔离标记。
+// ClearLANIsolation 在用户核对恢复数据并明确确认后移除工作空间级同步隔离标记。
 func ClearLANIsolation(workspaceDir string) error {
 	if workspaceDir == "" {
 		return errors.New("workspace directory is empty")

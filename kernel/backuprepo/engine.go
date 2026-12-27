@@ -180,7 +180,7 @@ func LoadVaultConfig(ctx context.Context, store ObjectStore, repoID string) (*Va
 	return &cfg, nil
 }
 
-// Engine 管理单个工作空间的独立 backup-repo/，与原生 repo/、lan-repo/ 完全隔离。
+// Engine 管理单个工作空间的独立 backup-repo/，与原生 repo/、oss-sync-repo/ 完全隔离。
 type Engine struct {
 	opts EngineOptions
 }

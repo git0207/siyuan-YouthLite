@@ -476,7 +476,7 @@ func runDesktopCloudBackupAsync(engine *backuprepo.Engine, store backuprepo.Obje
 		},
 	}
 
-	// 第一阶段：在模型层同步锁内 FlushTxQueue 并创建固定本地快照，完成后立即释放同步锁，不阻塞局域网同步。
+	// 第一阶段：在模型层同步锁内 FlushTxQueue 并创建固定本地快照，完成后立即释放同步锁，不阻塞双向同步。
 	var (
 		pending *backuprepo.PendingSnapshot
 		skipped bool
@@ -813,25 +813,25 @@ func runDesktopCloudRestoreAsync(opts backuprepo.RestoreOptions) {
 		Done:            res.RestoredFiles,
 		Total:           res.RestoredFiles,
 		DownloadedBytes: res.DownloadedBytes,
-		Message:         fmt.Sprintf("已隔离恢复 %d 个文件至 %s（已自动禁止局域网同步）。", res.RestoredFiles, res.TargetWorkspaceDir),
+		Message:         fmt.Sprintf("已隔离恢复 %d 个文件至 %s（已自动禁止双向同步）。", res.RestoredFiles, res.TargetWorkspaceDir),
 	}
 	cloudBackupMu.Unlock()
 }
 
-// CloudBackupClearLANIsolationDesktop 在用户核对恢复副本并明确确认后，解除当前工作空间的局域网同步隔离标记。
+// CloudBackupClearLANIsolationDesktop 在用户核对恢复副本并明确确认后，解除当前工作空间的同步隔离标记。
 func CloudBackupClearLANIsolationDesktop(confirm bool) string {
 	if !confirm {
-		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除局域网同步隔离必须明确确认"})
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除同步隔离必须明确确认"})
 	}
 	if util.WorkspaceDir == "" {
 		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "工作空间未初始化"})
 	}
 	if err := backuprepo.ClearLANIsolation(util.WorkspaceDir); err != nil {
-		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除局域网同步隔离失败：" + err.Error()})
+		return cloudBackupJSON(CloudBackupStatus{OK: false, Error: "解除同步隔离失败：" + err.Error()})
 	}
 	cloudBackupMu.Lock()
 	st := buildCloudBackupStatusLocked()
-	st.Message = "已解除当前工作空间的局域网同步隔离；如需要与电脑/手机同步，请在上方局域网同步面板检查设置。"
+	st.Message = "已解除当前工作空间的同步隔离，可在阿里云 OSS 同步面板检查设置。"
 	cloudBackupMu.Unlock()
 	return cloudBackupJSON(st)
 }

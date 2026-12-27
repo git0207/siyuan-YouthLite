@@ -59,9 +59,6 @@ var serveCmd = &cobra.Command{
 		model.InitJwtKey()
 		model.InitConf()
 		model.InitAppearance()
-		if !serveSafeMode {
-			model.InitDesktopLAN()
-		}
 		go server.Serve(false, model.Conf.CookieKey)
 		sql.InitDatabase(false)
 		sql.InitHistoryDatabase(false)

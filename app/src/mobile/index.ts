@@ -86,7 +86,6 @@ import {loadLanguages} from "../boot/loadLanguages";
 import {scrollInputIntoView} from "./util/visibleViewport";
 import {installPluginStorageFetchAppId} from "../util/fetchAppId";
 import {initMobileWithLoading} from "./util/startup";
-import {startYouthLanAutoSync} from "../sync/youthLanAuto";
 import {createCloudBackupBridge} from "../config/tabs/youthCloudBackup";
 import {startYouthDailyBackup} from "../sync/youthDailyBackup";
 import {startYouthOSSAutoSync} from "../sync/youthOSSAuto";
@@ -281,7 +280,6 @@ class App {
                         finishMobileSystemUris(this);
                         mainWs.flushMainMessages();
                         bootSync();
-                        startYouthLanAutoSync();
                         startYouthOSSAutoSync();
                         if (window.JSAndroid?.cloudBackupStatus) {
                             startYouthDailyBackup(createCloudBackupBridge());

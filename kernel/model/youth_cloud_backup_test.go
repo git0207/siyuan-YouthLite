@@ -608,12 +608,12 @@ func TestStep28DesktopHistoryMultiPointRestoreAndIsolationLift(t *testing.T) {
 		t.Fatalf("T2 ledger content mismatch: %q %v", b, err)
 	}
 
-	// 5. 切换当前工作空间到恢复副本 T2：验证内核自动隔离局域网同步，显式确认后成功解除隔离
+	// 5. 切换当前工作空间到恢复副本 T2：验证内核自动隔离双向同步，显式确认后成功解除隔离
 	util.WorkspaceDir = restoreT2Dir
 	util.DataDir = filepath.Join(restoreT2Dir, "data")
 	var stIso CloudBackupStatus
 	if err := json.Unmarshal([]byte(CloudBackupStatusDesktop()), &stIso); err != nil || !stIso.LANIsolated || stIso.LANIsolation == nil || stIso.LANIsolation.SourceSnapshotID != snapT2 {
-		t.Fatalf("expected restored workspace status to report LAN isolation: %+v", stIso)
+		t.Fatalf("expected restored workspace status to report sync isolation: %+v", stIso)
 	}
 	if got := CloudBackupClearLANIsolationDesktop(false); !strings.Contains(got, "必须明确确认") {
 		t.Fatalf("expected unconfirmed isolation lift to be rejected: %s", got)

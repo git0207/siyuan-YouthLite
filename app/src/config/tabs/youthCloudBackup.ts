@@ -8,7 +8,6 @@ import {getDailyBackup, pauseDailyBackupForConfig, setDailyBackup} from "../../s
 import {showMessage} from "../../dialog/message";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import {escapeHtml} from "../../util/escape";
-import type {TLANConflict, TLANRecovery, TLedgerColumn} from "../../sync/youthLanAuto";
 import {
     beginYouthOSSConfigure,
     endYouthOSSConfigure,
@@ -19,7 +18,10 @@ import {
     setYouthOSSAutoEnabled,
     setYouthOSSWifiOnly,
     subscribeYouthOSSSync,
+    type TOSSConflict,
+    type TOSSRecovery,
     type TOSSSyncState,
+    type TLedgerColumn,
 } from "../../sync/youthOSSAuto";
 
 type CloudBackupPublicConfig = {
@@ -204,7 +206,7 @@ const formatOSSCell = (cell: any): string => {
     }
 };
 
-const describeOSSConflict = (conflict: TLANConflict, recovery?: TLANRecovery): string => {
+const describeOSSConflict = (conflict: TOSSConflict, recovery?: TOSSRecovery): string => {
     if (!recovery) {
         return "正在读取冲突备份……";
     }
@@ -427,7 +429,7 @@ const describeRestoreStatus = (st: CloudBackupStatus): {text: string; isError: b
     if (st.lastRestoreResult) {
         const r = st.lastRestoreResult;
         return {
-            text: `隔离恢复完成（${formatWhen(st.lastRestoreAt, "刚刚")}）：已还原 ${r.restoredFiles} 文件（${formatBytes(r.restoredBytes)}）至 ${r.targetWorkspaceDir}。新工作空间已自动禁止局域网同步，可在「工作空间」中切换打开核对。`,
+            text: `隔离恢复完成（${formatWhen(st.lastRestoreAt, "刚刚")}）：已还原 ${r.restoredFiles} 文件（${formatBytes(r.restoredBytes)}）至 ${r.targetWorkspaceDir}。新工作空间已自动禁止自动同步，可在「工作空间」中切换打开核对。`,
             isError: false,
         };
     }
@@ -523,7 +525,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     // OSS 自动双向同步面板状态与三版本账本冲突处理
     ossWifiRow.classList.toggle("fn__none", !bridge.isAndroid);
     let ossChosen: Record<string, string> = {};
-    const ossRecoveries: Record<string, TLANRecovery> = {};
+    const ossRecoveries: Record<string, TOSSRecovery> = {};
     const ossLoadingTickets = new Set<string>();
     let ossLastBlockedKey = "";
 
@@ -549,7 +551,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }).join("");
     };
 
-    const loadOSSRecoveries = async (blocked?: TLANConflict[] | null) => {
+    const loadOSSRecoveries = async (blocked?: TOSSConflict[] | null) => {
         const tickets = (blocked || []).map((item) => item.Ticket).join(",");
         if (!tickets || tickets === ossLastBlockedKey) {
             return;
@@ -694,14 +696,13 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         historyListEl.innerHTML = snapshots.map((snap, idx) => {
             const devTag = snap.deviceID === curDev ? " · 当前设备" : "";
             const osLabel = snap.deviceOS ? snap.deviceOS.toUpperCase() : "UNKNOWN";
-            const lanText = snap.lastLANSyncAt ? formatWhen(snap.lastLANSyncAt, "未记录") : "未记录";
             const memoLine = snap.memo ? ` · 备注：${escapeHtml(snap.memo)}` : "";
             return `<div class="b3-label__text ft__breakword">
                 <div class="fn__flex">
                     <div class="fn__flex-1">
                         <b>${escapeHtml(formatWhen(snap.createdAt, "未知时间"))}</b>
                         <span> · ${escapeHtml(snap.deviceName || snap.deviceID)}（${escapeHtml(osLabel)}${escapeHtml(devTag)}）</span>
-                        <div>文件 ${snap.fileCount} 项 · 总量 ${escapeHtml(formatBytes(snap.totalSize))} · 本次上传 ${escapeHtml(formatBytes(snap.uploadedBytes))} · 上次局域网同步：${escapeHtml(lanText)}${memoLine}</div>
+                        <div>文件 ${snap.fileCount} 项 · 总量 ${escapeHtml(formatBytes(snap.totalSize))} · 本次上传 ${escapeHtml(formatBytes(snap.uploadedBytes))}${memoLine}</div>
                     </div>
                     <div class="fn__space"></div>
                     <button class="b3-button b3-button--outline fn__flex-center" data-cloud-restore-idx="${idx}"${taskBusy ? " disabled" : ""}>${bridge.isAndroid ? "隔离恢复" : "恢复到空目录"}</button>
@@ -760,7 +761,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         if (isolated) {
             const iso = st.lanIsolation;
             const src = iso ? `来源设备 ${iso.sourceDeviceID} · 快照 ${iso.sourceSnapshotID} · 恢复时间 ${formatWhen(iso.restoredAt, "未知")}` : "恢复副本隔离标记已生效";
-            isolationText.textContent = `当前工作空间来自云端恢复副本（${src}），内核已自动禁止局域网自动与手动同步，防止旧版本数据覆盖其他设备。确认笔记与账本核对无误后，可手动解除隔离。`;
+            isolationText.textContent = `当前工作空间来自云端恢复副本（${src}），内核已自动禁止 OSS 自动与手动同步，防止旧版本数据覆盖其他设备。确认笔记与账本核对无误后，可手动解除隔离。`;
         }
 
         const desc = describeStatus(st, bridge.isAndroid);
@@ -994,8 +995,8 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             return;
         }
         confirmDialog({
-            title: "解除局域网同步隔离",
-            text: "确认你已核对完当前恢复工作空间中的笔记、图片与账本数据吗？解除隔离后，如果本机仍存在旧的局域网配对文件，应用将允许与手机/电脑重新执行局域网同步。",
+            title: "解除同步隔离",
+            text: "确认你已核对完当前恢复工作空间中的笔记、图片与账本数据吗？解除隔离后，应用将允许当前工作空间重新执行 OSS 同步。",
             confirmLabel: "确认解除隔离",
             confirm: async () => {
                 actionBusy = true;
@@ -1005,7 +1006,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
                         showMessage(res.error || "解除隔离失败", 6000, "error");
                         return false;
                     }
-                    showMessage(res.message || "已解除局域网同步隔离。", 6000);
+                    showMessage(res.message || "已解除同步隔离。", 6000);
                     return true;
                 } catch (error) {
                     showMessage(`解除隔离失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
@@ -1039,7 +1040,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         if (bridge.isAndroid) {
             confirmDialog({
                 title: "确认隔离恢复历史快照",
-                text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到手机应用存储下的独立新目录（restored-${snap.snapshotID}）。\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止局域网同步。`,
+                text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到手机应用存储下的独立新目录（restored-${snap.snapshotID}）。\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止自动同步。`,
                 confirmLabel: "开始恢复",
                 confirm: async () => {
                     actionBusy = true;
@@ -1074,7 +1075,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         const targetDir = result.filePaths[0];
         confirmDialog({
             title: "确认隔离恢复历史快照",
-            text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到独立空目录：\n${targetDir}\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止局域网同步。`,
+            text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到独立空目录：\n${targetDir}\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止自动同步。`,
             confirmLabel: "开始恢复",
             confirm: async () => {
                 actionBusy = true;
@@ -1216,7 +1217,7 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
         <div class="fn__space"></div>
         <button class="b3-button b3-button--outline" id="youthCloudExportRecoveryBtn" disabled>导出离线恢复密钥</button>
     </div>
-    <div class="b3-label__text">独立于局域网同步与原生快照运行。请使用最小权限 RAM 子账号；恢复密码与离线恢复密钥同时遗失将无法解密云端备份。</div>
+    <div class="b3-label__text">独立于原生快照运行。请使用最小权限 RAM 子账号；恢复密码与离线恢复密钥同时遗失将无法解密云端备份。</div>
     <div class="fn__hr"></div>
     <div class="fn__flex">
         <b class="fn__flex-1 fn__flex-center">云端备份历史与隔离恢复</b>

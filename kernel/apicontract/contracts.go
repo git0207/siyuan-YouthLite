@@ -1081,13 +1081,6 @@ var SetSyncInterval = define[SyncIntervalRequest, Null]("setSyncInterval", "/api
 var SetSyncPerception = define[SyncEnabledRequest, Null]("setSyncPerception", "/api/sync/setSyncPerception", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var SetSyncLAN = define[SyncLANRequest, SyncLANStatus]("setSyncLAN", "/api/sync/setSyncLAN", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{Setting: SettingWrite{Namespace: "sync"}}, "POST")
 var GetSyncLANStatus = define[EmptyRequest, SyncLANStatus]("getSyncLANStatus", "/api/sync/getSyncLANStatus", AuthenticatedAccess|AdminAccess, NoBody, ResponseOptions{}, "POST")
-// YouthLanService 仅供 Windows 桌面本机管理服务，返回网卡和监听状态的 JSON 字符串，不含配对密钥。
-var YouthLanService = define[YouthLanServiceRequest, string]("youthLanService", "/api/sync/youthLanService", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
-
-var YouthLanPairStatus = define[EmptyRequest, string]("youthLanPairStatus", "/api/sync/youthLanPairStatus", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
-var YouthLanImportPair = define[YouthLanImportPairRequest, string]("youthLanImportPair", "/api/sync/youthLanImportPair", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
-var YouthLanSync = define[YouthLanSyncRequest, string]("youthLanSync", "/api/sync/youthLanSync", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
-var YouthLanReadRecovery = define[YouthLanReadRecoveryRequest, string]("youthLanReadRecovery", "/api/sync/youthLanReadRecovery", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 
 // YouthCloudBackupStatus 返回本机云端加密备份的配置摘要、实时进度与待续传状态，不含明文密钥。
 var YouthCloudBackupStatus = define[EmptyRequest, string]("youthCloudBackupStatus", "/api/sync/youthCloudBackupStatus", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
@@ -1110,7 +1103,7 @@ var YouthCloudBackupSnapshots = define[YouthCloudBackupSnapshotsRequest, string]
 // YouthCloudBackupRestoreStart 异步启动指定快照到独立空目录的隔离完整恢复。
 var YouthCloudBackupRestoreStart = define[YouthCloudBackupRestoreRequest, string]("youthCloudBackupRestoreStart", "/api/sync/youthCloudBackupRestoreStart", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 
-// YouthCloudBackupClearIsolation 在用户核对恢复数据后显式解除当前工作空间的局域网同步隔离。
+// YouthCloudBackupClearIsolation 在用户核对恢复数据后显式解除当前工作空间的同步隔离。
 var YouthCloudBackupClearIsolation = define[YouthCloudBackupClearIsolationRequest, string]("youthCloudBackupClearIsolation", "/api/sync/youthCloudBackupClearIsolation", AuthenticatedAccess|AdminAccess|WritableAccess, JSONBody, ResponseOptions{}, "POST")
 
 // YouthOSSSyncStatus 返回桌面端阿里云 OSS 双向同步的就绪状态与本地序列号（不发起网络请求）。

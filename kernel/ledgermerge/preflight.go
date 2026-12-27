@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package lanrepo
+package ledgermerge
 
 import (
 	"bytes"
@@ -54,13 +54,13 @@ func parseLedgerDecisions(decisions []string) (map[string]string, error) {
 	for _, decision := range decisions {
 		side, ticket, ok := strings.Cut(decision, ":")
 		if !ok || side != "local" && side != "remote" || len(ticket) != sha256.Size*2 {
-			return nil, fmt.Errorf("invalid LAN decision %q: use local:<ticket> or remote:<ticket>", decision)
+			return nil, fmt.Errorf("invalid ledger decision %q: use local:<ticket> or remote:<ticket>", decision)
 		}
 		if _, err := hex.DecodeString(ticket); err != nil {
-			return nil, fmt.Errorf("invalid LAN decision %q: ticket must be a hex digest", decision)
+			return nil, fmt.Errorf("invalid ledger decision %q: ticket must be a hex digest", decision)
 		}
 		if _, ok := byTicket[ticket]; ok {
-			return nil, fmt.Errorf("duplicate LAN decision for ticket %s", ticket)
+			return nil, fmt.Errorf("duplicate ledger decision for ticket %s", ticket)
 		}
 		byTicket[ticket] = side
 	}
@@ -104,7 +104,7 @@ func PrepareLedgers(repo *dejavu.Repo, current *entity.Index, dataDir, root stri
 	}
 	if len(changed) == 0 {
 		if len(decision) > 0 {
-			return plan, errors.New("stale LAN decision; retry without --resolve")
+			return plan, errors.New("账本冲突状态已变化，请刷新后重新选择")
 		}
 		return plan, nil
 	}
@@ -117,7 +117,7 @@ func PrepareLedgers(repo *dejavu.Repo, current *entity.Index, dataDir, root stri
 		return plan, nil
 	}
 	if head.ID == "" {
-		return plan, errors.New("missing LAN sync target")
+		return plan, errors.New("missing OSS sync target")
 	}
 	if _, err = repo.GetSyncCloudFiles(head, nil); err != nil {
 		return plan, err
@@ -140,7 +140,7 @@ func PrepareLedgers(repo *dejavu.Repo, current *entity.Index, dataDir, root stri
 			return plan, fmt.Errorf("%s: missing common version or concurrent database removal; sync stopped", path)
 		}
 		if r.Updated > time.Now().UnixMilli()+time.Minute.Milliseconds() {
-			return plan, errors.New("LAN clock skew: check both clocks before merging")
+			return plan, errors.New("两端设备时间偏差过大，请先核对系统时间再合并账本")
 		}
 		if err = repo.EnsureFileChunks(r, nil); err != nil {
 			return plan, err
@@ -178,7 +178,7 @@ func PrepareLedgers(repo *dejavu.Repo, current *entity.Index, dataDir, root stri
 		return plan, nil
 	}
 	if len(decision) > 0 {
-		return plan, errors.New("stale LAN decision; retry without --resolve")
+		return plan, errors.New("账本冲突状态已变化，请刷新后重新选择")
 	}
 	for _, w := range writes {
 		dest := filepath.Join(dataDir, filepath.FromSlash(strings.TrimPrefix(w.name, "/")))

@@ -38,7 +38,6 @@ const loadModule = (options: {
     onWifi?: boolean;
     isolated?: boolean;
     savedAutoEnabled?: boolean;
-    lanAutoEnabled?: boolean;
 } = {}) => {
     const source = readFileSync(resolve(process.cwd(), "src/sync/youthOSSAuto.ts"), "utf8");
     const code = transpileModule(source, {compilerOptions: {module: ModuleKind.CommonJS}}).outputText;
@@ -52,8 +51,6 @@ const loadModule = (options: {
     let flushEditorCalls = 0;
     let flushSaveCalls = 0;
     const results = [...(options.syncResults || [])];
-    let lanAuto = options.lanAutoEnabled ?? true;
-    let lanSetCalls = 0;
 
     const statusInfo = {
         ok: true,
@@ -147,15 +144,6 @@ const loadModule = (options: {
             if (name === "../dialog/message") {
                 return {showMessage: (msg: string) => messages.push(msg)};
             }
-            if (name === "./youthLanAuto") {
-                return {
-                    getYouthLanState: () => ({autoEnabled: lanAuto}),
-                    setYouthLanAutoEnabled: (v: boolean) => {
-                        lanAuto = v;
-                        lanSetCalls++;
-                    },
-                };
-            }
             throw new Error("unexpected import " + name);
         },
     });
@@ -173,8 +161,6 @@ const loadModule = (options: {
         exports, timers, win, doc, messages, calls, syncCalls, nextTimer, windowListeners, documentListeners,
         getFlushEditorCalls: () => flushEditorCalls,
         getFlushSaveCalls: () => flushSaveCalls,
-        getLanAuto: () => lanAuto,
-        getLanSetCalls: () => lanSetCalls,
     };
 };
 
@@ -242,15 +228,13 @@ test("changes during upload get a follow-up; new changes do not defeat failure b
     assert.deepEqual([...e.timers.values()].map(t => t.delay), [90000]);
 });
 
-test("auto sync is opt-in by default and enabling auto-pauses LAN auto sync", async () => {
-    const env = loadModule({lanAutoEnabled: true});
+test("auto sync is opt-in by default and schedules initial sync when enabled", async () => {
+    const env = loadModule();
     env.exports.startYouthOSSAutoSync();
     assert.equal(env.exports.getYouthOSSSyncState().autoEnabled, false);
     assert.equal(env.timers.size, 0);
 
     env.exports.setYouthOSSAutoEnabled(true);
-    assert.equal(env.getLanAuto(), false);
-    assert.equal(env.getLanSetCalls(), 1);
     assert.deepEqual([...env.timers.values()].map((t) => t.delay), [1000]);
 
     await env.nextTimer();

@@ -195,7 +195,7 @@ func TestStep29CrossDeviceWindowsAndAndroidBackupRestore(t *testing.T) {
 		t.Fatalf("mobile list snapshots expected 2 devices, got %+v err=%v", snapList, err)
 	}
 
-	// 5. 交叉恢复一：手机恢复电脑快照到独立空目录，并验证重启后仍保持 LAN 隔离
+	// 5. 交叉恢复一：手机恢复电脑快照到独立空目录，并验证重启后仍保持 同步隔离
 	androidRestoredWinDir := filepath.Join(t.TempDir(), "restored-win-on-android")
 	_ = CloudBackupRestoreStartMobile(string(mobileRuntimeCfg), winDevID, winSnapID, androidRestoredWinDir, "", "")
 	mRestoreRes := waitMobileRestoreDone(t, string(mobilePubCfg), 15*time.Second)

@@ -565,7 +565,7 @@ func TestStep25FullLifecycleIncrementalDedupAndCrossDeviceRestore(t *testing.T) 
 		t.Fatalf("restored ledger mismatch: rows=%d cols=%d views=%d sum=%.2f", rows, cols, views, sum)
 	}
 
-	// 验收 12：恢复出来的工作空间持久隔离局域网同步
+	// 验收 12：恢复出来的工作空间持久隔离双向同步
 	if !IsLANIsolated(restoredWin) {
 		t.Fatal("expected restored workspace to be LAN-isolated")
 	}
@@ -576,7 +576,7 @@ func TestStep25FullLifecycleIncrementalDedupAndCrossDeviceRestore(t *testing.T) 
 		t.Fatal(err)
 	}
 	if IsLANIsolated(restoredWin) || CheckLANAllowed(restoredWin) != nil {
-		t.Fatal("expected LAN isolation to be cleared")
+		t.Fatal("expected sync isolation to be cleared")
 	}
 
 	// 验收：仅凭离线恢复密钥恢复 Android 快照（不提供恢复密码）
@@ -999,7 +999,7 @@ func TestStep25TamperedIndexAndFailClosedIsolation(t *testing.T) {
 		t.Fatalf("expected ErrCorruptObject when index swapped, got %v", err)
 	}
 
-	// 验证损坏的 lan-isolation.json 采取 fail-closed（仍禁止 LAN 同步）
+	// 验证损坏的 lan-isolation.json 采取 fail-closed（仍禁止同步）
 	corruptWS := filepath.Join(root, "ws-corrupt-iso")
 	writeTestFile(t, corruptWS, lanIsolationRelativePath, []byte("{not valid json"))
 	if !IsLANIsolated(corruptWS) {
