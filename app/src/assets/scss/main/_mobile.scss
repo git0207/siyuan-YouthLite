@@ -127,6 +127,29 @@ body.mobile-keyboard--open {
     text-overflow: ellipsis;
   }
 
+  &__parent {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 112px;
+    flex: 0 1 auto;
+    margin-right: 4px;
+    padding: 0 6px 0 4px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+      flex: none;
+    }
+
+    span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   &--fullscreen {
     position: fixed;
     top: var(--mobile-top-safe-area);
@@ -726,6 +749,24 @@ body.mobile-topbar--merged {
 
 .protyle-children {
   margin: 8px 16px 4px;
+
+  &__filter {
+    margin-bottom: 6px;
+  }
+
+  &__filter-input {
+    width: 100%;
+    height: 34px;
+    font-size: 14px;
+    box-sizing: border-box;
+  }
+
+  &__empty {
+    padding: 8px 4px;
+    font-size: 13px;
+    color: var(--b3-theme-on-surface-light);
+    text-align: center;
+  }
 
   &__line {
     gap: 4px;

@@ -47,6 +47,7 @@ import {hideElements} from "../ui/hideElements";
 /// #if MOBILE
 import {updateMobileDocumentTitle} from "../../mobile/util/mobileDocumentTitle";
 import {callMobileAppShowKeyboard} from "../../mobile/util/mobileAppUtil";
+import {mountMobileChildFilter, shouldShowChildFilter} from "./childFilter";
 /// #endif
 
 export class Title {
@@ -128,6 +129,11 @@ export class Title {
                             openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
                             /// #endif
                         });
+                        /// #if MOBILE
+                        if (shouldShowChildFilter(visible.length, true)) {
+                            mountMobileChildFilter(list);
+                        }
+                        /// #endif
                     }
                     list.classList.toggle("fn__none", !rows.length);
                 };

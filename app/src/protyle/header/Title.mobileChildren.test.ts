@@ -112,6 +112,12 @@ test("mobile main editor refreshes child pages without desktop model, marks body
                     },
                 };
             }
+            if (name === "./childFilter") {
+                return {
+                    shouldShowChildFilter: (count: number, mobile: boolean) => mobile && count >= 6,
+                    mountMobileChildFilter: () => {},
+                };
+            }
             if (name === "../../util/pathName") return {getDocDisplayName: (name: string) => name};
             return {};
         },

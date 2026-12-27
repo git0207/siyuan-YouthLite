@@ -18,10 +18,10 @@ import {getEditorRange} from "../util/selection";
 import {focusByRange} from "../util/selectionOffsets";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
-import {newFileInTree} from "../../util/newFile";
 import {openBatchCreateSubDocDialog} from "../header/batchCreateSubDoc";
 import {saveLayout} from "../../layout/util";
 /// #endif
+import {newFileInTree} from "../../util/newFile";
 /// #if !BROWSER
 import {ipcRenderer} from "electron";
 /// #endif
@@ -54,6 +54,8 @@ import {commandPanel} from "../../boot/globalEvent/command/panel";
 import {getEditorFocusRange} from "../util/editorFocus";
 import {DocumentHistory} from "./history";
 import {openMobileFileById} from "../../mobile/editor";
+import {activeBlur} from "../../mobile/util/keyboardToolbar";
+import {canCreateMobileSubDoc, formatParentButtonLabel, resolveMobileParentDocID} from "./mobileParentNav";
 /// #endif
 
 const genDocumentStatLabel = (stat: IBlockStat, statWithEmbed?: IBlockStat, embedStat?: IEmbedStat) => {
@@ -82,6 +84,9 @@ export class Breadcrumb {
     private previousRange: Range;
     /// #if MOBILE
     private history: DocumentHistory;
+    private parentButton?: HTMLButtonElement;
+    private parentRequestID = 0;
+    private parentTitleCache = new Map<string, string>();
     /// #endif
 
     public refreshHistory() {
@@ -95,6 +100,7 @@ export class Breadcrumb {
         this.renderRequestID++;
         this.menuRequestID++;
         /// #if MOBILE
+        this.parentRequestID++;
         this.history?.destroy();
         /// #endif
     }
@@ -113,22 +119,24 @@ export class Breadcrumb {
         }
         /// #endif
         element.innerHTML = `${isMobile() ?
-            `<button class="protyle-breadcrumb__icon" data-type="mobile-menu">${window.siyuan.languages.breadcrumb}</button>` :
+            `<button type="button" class="protyle-breadcrumb__icon protyle-breadcrumb__parent fn__none" data-type="parent-doc" aria-label="返回上级"><svg><use xlink:href="#iconLeft"></use></svg><span>上级</span></button>
+<button class="protyle-breadcrumb__icon" data-type="mobile-menu">${window.siyuan.languages.breadcrumb}</button>` :
             '<div class="protyle-breadcrumb__bar"></div>'}
 <span class="protyle-breadcrumb__space"></span>
 <div class="protyle-breadcrumb__plugin protyle-breadcrumb__actions">
 <button class="protyle-breadcrumb__icon fn__none ariaLabel" aria-label="${updateHotkeyTip(window.siyuan.config.keymap.editor.general.exitFocus.custom)}" data-type="exit-focus">${window.siyuan.languages.exitFocus}</button>
 ${padHTML}
 ${isMobile() ? `<button class="${menuButtonClass}" data-type="command-panel" data-breadcrumb-entry="command-panel" aria-label="${escapeAttr(window.siyuan.languages.commandPanel)}"><svg><use xlink:href="#iconTerminal"></use></svg></button>` : ""}
-${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonly ? `<button type="button" class="${menuButtonClass}" data-type="new-sub-doc" data-breadcrumb-entry="new-sub-doc" aria-label="${escapeAttr(window.siyuan.languages.newSubDoc)}"><svg><use xlink:href="#iconAddDoc"></use></svg></button>` : ""}
+${protyle.options?.render?.title && !window.siyuan.config.readonly && !window.siyuan.isPublish ? `<button type="button" class="${menuButtonClass}" data-type="new-sub-doc" data-breadcrumb-entry="new-sub-doc" aria-label="${escapeAttr(window.siyuan.languages.newSubDoc)}"><svg><use xlink:href="#iconAddDoc"></use></svg></button>` : ""}
 ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonly ? `<button type="button" class="${menuButtonClass}" data-type="batch-create-sub-doc" data-breadcrumb-entry="batch-create-sub-doc" aria-label="${escapeAttr(window.siyuan.languages.batchCreateSubDoc)}"><svg><use xlink:href="#iconList"></use></svg></button>` : ""}
 <button class="block__icon fn__flex-center ariaLabel${window.siyuan.config.readonly ? " fn__none" : ""}" aria-label="${window.siyuan.languages.lockEdit}" data-type="readonly" data-breadcrumb-entry="readonly" data-subtype="unlock"><svg><use xlink:href="#iconUnlock"></use></svg></button>
 <button class="${menuButtonClass}" data-type="doc" data-breadcrumb-entry="doc" aria-label="${isMac() ? window.siyuan.languages.gutterTip2 : window.siyuan.languages.gutterTip2.replace("⇧", "Shift+")}"><svg><use xlink:href="#iconFile"></use></svg></button>
 <button class="${menuButtonClass}" data-type="more" data-breadcrumb-entry="more" aria-label="${window.siyuan.languages.more}"><svg><use xlink:href="#iconMore"></use></svg></button>
 </div>
 <button class="block__icon fn__flex-center fn__none ariaLabel" data-type="context" aria-label="${window.siyuan.languages.context}"><svg><use xlink:href="#iconAlignCenter"></use></svg></button>`;
-        this.element = element.firstElementChild as HTMLElement;
+        this.element = (isMobile() ? element.querySelector('[data-type="mobile-menu"]') : element.firstElementChild) as HTMLElement;
         /// #if MOBILE
+        this.parentButton = element.querySelector<HTMLButtonElement>('[data-type="parent-doc"]');
         this.history = new DocumentHistory(protyle);
         /// #endif
         mountBreadcrumbButtons(protyle, element.querySelector(".protyle-breadcrumb__plugin"));
@@ -198,15 +206,18 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
                     event.preventDefault();
                     event.stopPropagation();
                     break;
-                /// #if !MOBILE
                 } else if (type === "new-sub-doc") {
                     event.preventDefault();
                     event.stopPropagation();
-                    if (!this.destroyed && !window.siyuan.config.readonly && protyle.notebookId &&
-                        protyle.block.rootID && protyle.path?.endsWith(`/${protyle.block.rootID}.sy`)) {
+                    if (!this.destroyed && !window.siyuan.config.readonly && !window.siyuan.isPublish && protyle.notebookId &&
+                        protyle.block?.rootID && protyle.path?.endsWith(`/${protyle.block.rootID}.sy`)) {
+                        /// #if MOBILE
+                        activeBlur();
+                        /// #endif
                         newFileInTree(protyle.app, protyle.notebookId, protyle.path);
                     }
                     break;
+                /// #if !MOBILE
                 } else if (type === "batch-create-sub-doc") {
                     event.preventDefault();
                     event.stopPropagation();
@@ -215,6 +226,15 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
                     }
                     break;
                 /// #else
+                } else if (type === "parent-doc") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const parentID = target.getAttribute("data-parent-id") || resolveMobileParentDocID(protyle);
+                    if (!this.destroyed && parentID && protyle.notebookId) {
+                        activeBlur();
+                        void openMobileFileById(protyle.app, parentID, [Constants.CB_GET_SCROLL], undefined, protyle.notebookId);
+                    }
+                    break;
                 } else if (type === "command-panel") {
                     const selection = document.getSelection();
                     const range = getEditorFocusRange(protyle.wysiwyg.element,
@@ -1351,6 +1371,9 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
             return;
         }
         refreshUndoButtons(protyle);
+        /// #if MOBILE
+        this.renderMobileParent(protyle);
+        /// #endif
         /// #if !MOBILE
         let range: Range;
         let blockElement: Element;
@@ -1451,6 +1474,54 @@ ${!isMobile() && protyle.options?.render?.title && !window.siyuan.config.readonl
         });
         /// #endif
     }
+
+    /// #if MOBILE
+    private renderMobileParent(protyle: IProtyle) {
+        const subDocButton = this.element.parentElement?.querySelector<HTMLButtonElement>('[data-type="new-sub-doc"]');
+        if (subDocButton) {
+            subDocButton.classList.toggle("fn__none", !canCreateMobileSubDoc(protyle, window.siyuan.config.readonly, window.siyuan.isPublish));
+        }
+        if (!this.parentButton) {
+            return;
+        }
+        const parentID = resolveMobileParentDocID(protyle);
+        const requestID = ++this.parentRequestID;
+        if (!parentID) {
+            this.parentButton.classList.add("fn__none");
+            this.parentButton.removeAttribute("data-parent-id");
+            return;
+        }
+        const labelSpan = this.parentButton.querySelector("span");
+        const initialLabel = formatParentButtonLabel(this.parentTitleCache.get(parentID));
+        this.parentButton.dataset.parentId = parentID;
+        if (labelSpan) {
+            labelSpan.textContent = initialLabel;
+        }
+        this.parentButton.setAttribute("aria-label", `返回上级：${initialLabel}`);
+        this.parentButton.classList.remove("fn__none");
+
+        const rootID = protyle.block?.rootID;
+        const notebook = protyle.notebookId;
+        const docInfoParam: BlockQueryRequestInput = {id: parentID};
+        if (isEncryptedBox(notebook)) {
+            docInfoParam.notebook = notebook;
+        }
+        fetchPost("/api/block/getDocInfo", docInfoParam, (response) => {
+            if (this.destroyed || requestID !== this.parentRequestID ||
+                protyle.block?.rootID !== rootID || protyle.notebookId !== notebook ||
+                !this.parentButton || response?.code !== 0 || !response.data) {
+                return;
+            }
+            const title = formatParentButtonLabel(getDocDisplayName(response.data.name));
+            this.parentTitleCache.set(parentID, title);
+            const span = this.parentButton.querySelector("span");
+            if (span) {
+                span.textContent = title;
+            }
+            this.parentButton.setAttribute("aria-label", `返回上级：${title}`);
+        });
+    }
+    /// #endif
 
     public hide() {
         if (isMobile()) {
