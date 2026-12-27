@@ -35,6 +35,7 @@ import {sanitizeKernelHTML} from "../../util/hostCapabilities";
 import {applyEntryVisibility} from "../../config/entryVisibility/runtime";
 import {removeMobileBacklinkContent} from "./backlinkPanels";
 import {removeMobileReferenceSheet} from "./openReference";
+import {syncPageMoves} from "../../protyle/header/pageMove";
 
 let statusTimeout: number;
 const statusElement = document.querySelector("#status") as HTMLElement;
@@ -113,6 +114,9 @@ export const onMessage = (app: App, data: IWebSocketData) => {
             case "setPublish":
                 window.siyuan.config.publish = data.data;
                 setPublish();
+                break;
+            case "moveDocs":
+                syncPageMoves(data);
                 break;
             case "reloaddoc":
                 reloadSync(this, {upsertRootIDs: [data.data], removeRootIDs: []}, false, false, true);

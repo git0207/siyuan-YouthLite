@@ -74,10 +74,8 @@ import {
     mergeCrossBlockSiblingListItems
 } from "./removeRange";
 import {confirmBlockRef} from "../../util/checkBlockRef";
-/// #if !MOBILE
 import {deleteChildDocs} from "../../editor/deleteFile";
 import {pageBlocks, pageDeletionIDs} from "../header/childDocs";
-/// #endif
 import {input} from "./input";
 import {getFoldedNavigationOwner} from "./verticalVisibility";
 import {isWindows} from "../util/compatibility";
@@ -719,7 +717,6 @@ IBlockRefCheckTargets => {
     };
 };
 
-/// #if !MOBILE
 const pendingPageDeletes = new WeakSet<IProtyle>();
 
 const deleteSelectedPages = async (protyle: IProtyle, elements: Element[], action: "Delete" | "Backspace" | "remove") => {
@@ -742,7 +739,6 @@ const deleteSelectedPages = async (protyle: IProtyle, elements: Element[], actio
         pendingPageDeletes.delete(protyle);
     }
 };
-/// #endif
 
 export const removeCrossBlockRange = async (protyle: IProtyle, selectedRange: Range,
                                             startElement: HTMLElement, endElement: HTMLElement,
@@ -798,10 +794,8 @@ export const removeCrossBlockRange = async (protyle: IProtyle, selectedRange: Ra
         if (checkTargets.elements.some(item => !item.isConnected || item.getAttribute("data-node-id") === null)) {
             return;
         }
-        /// #if !MOBILE
         if (!replacement && checkTargets.elements.some(item => item.hasAttribute("data-child-page")) &&
             !await deleteSelectedPages(protyle, checkTargets.elements, "Delete")) return;
-        /// #endif
     }
 
     let undoRange = selectedRange;
@@ -1146,11 +1140,9 @@ export const removeBlock = async (protyle: IProtyle, blockElement: Element, rang
             }
             focusedPreviousID = position.data.previousID;
         }
-        /// #if !MOBILE
         // 在所有删除前置检查通过后再确认子文档，剪切及普通文本编辑不联动。
         if (!skipRefCheck && selectElements.some(item => item.hasAttribute("data-child-page")) &&
             !await deleteSelectedPages(protyle, selectElements, type)) return false;
-        /// #endif
         protyle.observerLoad?.disconnect();
         // 删除后，防止滚动条滚动后调用 get 请求，因为返回的请求已查找不到内容块了
         preventScroll(protyle);

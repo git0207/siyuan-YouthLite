@@ -7,7 +7,6 @@ import {Constants} from "../constants";
 import {checkBlockRef, getBlockRefWarningHTML} from "../util/checkBlockRef";
 import {getDocTreeDeleteItems} from "../menus/navigationSelection";
 import {getDocTreeItem} from "../layout/dock/docTree/rowData";
-/// #if !MOBILE
 import {childDeletePaths} from "../protyle/header/childDocs";
 import {removePageLinks} from "../protyle/header/pageMove";
 import {showMessage} from "../dialog/message";
@@ -61,12 +60,9 @@ ${hasRef ? getBlockRefWarningHTML() : ""}`,
         },
     }));
 };
-/// #endif
 
 const afterDocRemoval = (paths: string[]) => (response: IWebSocketData) => {
-    /// #if !MOBILE
     if (response.code === 0) void removePageLinks(paths);
-    /// #endif
 };
 
 export const deleteFile = async (notebookId: string, pathString: string) => {

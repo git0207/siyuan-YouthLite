@@ -1,11 +1,13 @@
 import {deleteChildDocs} from "../../editor/deleteFile";
 import {toggleMenu} from "../../menus/menuToggle";
+import {isMobile} from "../../util/functions";
 import {childSelection} from "./childDocs";
 import {appendPageBlocks} from "./pageReference";
 
 export const bindChildSelection = (list: HTMLElement, rows: HTMLButtonElement[], files: Pick<IFile, "id" | "specTooNew">[],
                                    notebook: string, path: string, parent: string, open: (id: string) => void) => {
     const lang = window.siyuan.languages;
+    const mobile = isMobile();
     const scroller = list.closest<HTMLElement>(".protyle-content");
     const current = () => rows[0].isConnected && list.contains(rows[0]);
 
@@ -55,14 +57,14 @@ export const bindChildSelection = (list: HTMLElement, rows: HTMLButtonElement[],
         handle.className = "block__icon protyle-children__handle";
         handle.disabled = row.disabled;
         handle.setAttribute("aria-label", lang.more);
-        handle.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconDrag"></use></svg>';
+        handle.innerHTML = `<svg aria-hidden="true"><use xlink:href="#${mobile ? "iconMore" : "iconDrag"}"></use></svg>`;
         row.replaceWith(line);
         line.append(handle, row);
         row.onclick = event => {
             event.stopPropagation();
             if (dragged && event.detail) return;
             const toggle = event.ctrlKey || event.metaKey;
-            if (!toggle && !event.shiftKey && (event.target !== row || !event.detail)) {
+            if (mobile || (!toggle && !event.shiftKey && (event.target !== row || !event.detail))) {
                 open(files[i].id);
                 return;
             }
@@ -93,16 +95,18 @@ export const bindChildSelection = (list: HTMLElement, rows: HTMLButtonElement[],
                             await appendPageBlocks(path, pages);
                         }});
                     }
-                    menu.addItem({label: lang.selectAll, icon: "iconSelectAll", accelerator: "Ctrl+A", click: selectAll});
+                    if (!mobile) {
+                        menu.addItem({label: lang.selectAll, icon: "iconSelectAll", accelerator: "Ctrl+A", click: selectAll});
+                    }
                     if (!window.siyuan.config.readonly) {
-                        menu.addItem({label: lang.delete, icon: "iconTrashcan", accelerator: "Del", click: deleteSelected});
+                        menu.addItem({label: lang.delete, icon: "iconTrashcan", accelerator: mobile ? undefined : "Del", click: deleteSelected});
                         menu.addItem({type: "separator"});
                         menu.addItem({label: lang.deleteAllSubDocs, icon: "iconTrashcan", click: () => {
                             if (current()) void deleteChildDocs(notebook, path, parent);
                         }});
                     }
                 },
-                show: menu => menu.popup({x: left ? rect.left - 6 : rect.right + 6, y: rect.top, isLeft: left}),
+                show: menu => mobile ? menu.fullscreen("bottom") : menu.popup({x: left ? rect.left - 6 : rect.right + 6, y: rect.top, isLeft: left}),
             });
         };
 

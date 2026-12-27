@@ -250,9 +250,7 @@ export class Protyle {
                 id: this.protyle.id,
                 type: "protyle",
                 msgCallback: (data) => {
-                    /// #if !MOBILE
                     this.protyle.title?.refreshChildren(data);
-                    /// #endif
                     switch (data.cmd) {
                         case "reload":
                             if (data.data === this.protyle.block.rootID) {

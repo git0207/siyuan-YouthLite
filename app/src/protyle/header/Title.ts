@@ -16,10 +16,13 @@ import {isMac, readText} from "../util/compatibility";
 import dayjs from "dayjs";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
+/// #else
+import {openMobileFileById} from "../../mobile/editor";
+import {activeBlur} from "../../mobile/util/keyboardToolbar";
+/// #endif
 import {docTreeDataSource} from "../../layout/dock/docTree/dataSource";
 import {affectsChildDocs, listChildDocs, pageBlocks} from "./childDocs";
 import {bindChildSelection} from "./childSelection";
-/// #endif
 import {getDocDisplayName, isEncryptedBox} from "../../util/pathName";
 import {commonHotkey} from "../wysiwyg/commonHotkey";
 import {nbsp2space} from "../util/normalizeText";
@@ -47,7 +50,6 @@ import {callMobileAppShowKeyboard} from "../../mobile/util/mobileAppUtil";
 /// #endif
 
 export class Title {
-    /// #if !MOBILE
     public childList: HTMLElement;
     private childIDs = new Set<string>();
     private childRequest = 0;
@@ -56,7 +58,14 @@ export class Title {
 
     public refreshChildren(event?: IWebSocketData) {
         const {block, notebookId, model, options, app} = this.protyle;
+        /// #if MOBILE
+        const isMainEditor = this.protyle.element?.id === "editor" ||
+            window.siyuan.mobile?.editor?.protyle === this.protyle ||
+            window.siyuan.mobile?.popEditor?.protyle === this.protyle;
+        if (!isMainEditor || !block?.rootID || !notebookId || options.history?.snapshot || options.backlinkData) return;
+        /// #else
         if (!model || !block?.rootID || !notebookId || options.history?.snapshot || options.backlinkData) return;
+        /// #endif
         const parentID = block.rootID;
         if (event && (!this.childList || !affectsChildDocs(parentID, this.childIDs, event))) return;
         clearTimeout(this.childTimer);
@@ -65,6 +74,12 @@ export class Title {
         if (!this.childList) {
             this.childList = document.createElement("div");
             this.childList.className = "protyle-children fn__none";
+            if (this.element.style.marginLeft) {
+                this.childList.style.marginLeft = this.element.style.marginLeft;
+            }
+            if (this.element.style.marginRight) {
+                this.childList.style.marginRight = this.element.style.marginRight;
+            }
             this.element.after(this.childList);
         }
         const list = this.childList;
@@ -105,8 +120,14 @@ export class Title {
                     });
                     list.replaceChildren(...rows);
                     if (rows.length) {
-                        bindChildSelection(list, rows, visible, notebookId, this.protyle.path, this.getText(),
-                            id => openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]}));
+                        bindChildSelection(list, rows, visible, notebookId, this.protyle.path, this.getText(), id => {
+                            /// #if MOBILE
+                            activeBlur();
+                            void openMobileFileById(app, id, [Constants.CB_GET_HL], undefined, notebookId);
+                            /// #else
+                            openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
+                            /// #endif
+                        });
                     }
                     list.classList.toggle("fn__none", !rows.length);
                 };
@@ -124,7 +145,6 @@ export class Title {
             }
         }, event ? 80 : 0);
     }
-    /// #endif
 
     public element: HTMLElement;
     public editElement: HTMLElement;
@@ -765,11 +785,9 @@ export class Title {
 
     public destroy() {
         this.destroyed = true;
-        /// #if !MOBILE
         clearTimeout(this.childTimer);
         this.childObserver?.disconnect();
         this.childList?.remove();
-        /// #endif
         this.sourceRequest++;
         this.cancelPendingInput();
         this.richEditor?.destroy();
@@ -779,9 +797,7 @@ export class Title {
     }
 
     public render(protyle: IProtyle, response: IWebSocketData) {
-        /// #if !MOBILE
         this.refreshChildren();
-        /// #endif
         if (this.element.dataset.nodeId && this.element.dataset.nodeId !== protyle.block.rootID) {
             this.sourceRequest++;
             this.sourceLoading = undefined;

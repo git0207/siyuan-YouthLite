@@ -26,9 +26,7 @@ import {
     getTopAloneElement
 } from "./getBlock";
 import {Constants} from "../../constants";
-/// #if !MOBILE
 import {syncPageOrder} from "../header/pageMove";
-/// #endif
 import {renderFlashcardV2Badge, restoreFlashcardV2Badges} from "../../card/flashcardV2Badge";
 import {CALLOUT_PRESETS, type ICalloutPreset} from "./calloutType";
 import {blockRender} from "../render/blockRender";
@@ -746,12 +744,10 @@ const promiseTransaction = (options: {
                     blockRender(protyle, item);
                 }
             });
-            /// #if !MOBILE
             if (responseTransaction.doOperations.some(op => op.action === "move" &&
                 protyle.wysiwyg.element.querySelector(`[data-child-page][data-node-id="${op.id}"]`))) {
                 syncPageOrder(protyle);
             }
-            /// #endif
             queueHeadingNumberRefresh(protyle, responseTransaction.doOperations);
             refreshHeadingFoldIndicators(protyle);
             void applyViewFoldStates(protyle);
