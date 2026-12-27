@@ -138,6 +138,51 @@ func LANReadRecovery(ticket string) string {
 	return string(data)
 }
 
+// CloudBackupIsLANIsolated 返回当前移动端工作空间是否处于恢复副本局域网同步隔离状态。
+func CloudBackupIsLANIsolated() bool {
+	return model.CloudBackupIsLANIsolated()
+}
+
+// CloudBackupStatus 返回移动端云端备份状态、实时进度与隔离信息 JSON（立即返回）。
+func CloudBackupStatus(publicConfigJSON string) string {
+	return model.CloudBackupStatusMobile(publicConfigJSON)
+}
+
+// CloudBackupTest 测试移动端阿里云 OSS 连接与 RAM 权限。
+func CloudBackupTest(configJSON string) string {
+	return model.CloudBackupTestMobile(configJSON)
+}
+
+// CloudBackupConfigure 初始化或解锁云端加密仓库，仅返回给 Android 原生层用 Keystore 加密保存。
+func CloudBackupConfigure(configJSON string) string {
+	return model.CloudBackupConfigureMobile(configJSON)
+}
+
+// CloudBackupStart 异步启动一次移动端独立加密增量备份（立即返回，不阻塞 WebView）。
+func CloudBackupStart(configJSON, memo string, fullCheck, force bool) string {
+	return model.CloudBackupStartMobile(configJSON, memo, fullCheck, force)
+}
+
+// CloudBackupListSnapshots 列举并解密云端全部设备的快照历史清单。
+func CloudBackupListSnapshots(configJSON, deviceFilter string) string {
+	return model.CloudBackupListSnapshotsMobile(configJSON, deviceFilter)
+}
+
+// CloudBackupRestoreStart 异步启动将指定云端快照隔离恢复到手机端空目录（立即返回）。
+func CloudBackupRestoreStart(configJSON, deviceID, snapshotID, targetDir, passphrase, recoveryKey string) string {
+	return model.CloudBackupRestoreStartMobile(configJSON, deviceID, snapshotID, targetDir, passphrase, recoveryKey)
+}
+
+// CloudBackupClearLANIsolation 在用户核对恢复副本后显式解除当前工作空间的局域网同步隔离。
+func CloudBackupClearLANIsolation(confirm bool) string {
+	return model.CloudBackupClearLANIsolationDesktop(confirm)
+}
+
+// CloudBackupFormatRecoveryKey 生成离线恢复密钥 JSON 字符串（供 Android 原生层安全导出）。
+func CloudBackupFormatRecoveryKey(repoID, masterKeyBase64 string) string {
+	return model.CloudBackupFormatRecoveryKeyMobile(repoID, masterKeyBase64)
+}
+
 // UpdateLocalIPs 更新原生容器提供的局域网地址并刷新局域网同步服务。
 func UpdateLocalIPs(localIPs string) {
 	util.SetLocalIPs(strings.Split(localIPs, ","))

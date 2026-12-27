@@ -174,9 +174,127 @@ const postJSON = async <T>(url: string, data: Record<string, any>): Promise<T> =
     return JSON.parse(typeof response.data === "string" ? response.data : JSON.stringify(response.data)) as T;
 };
 
-const describeStatus = (st: CloudBackupStatus): {text: string; isError: boolean} => {
+type CloudBackupPendingResolver = {
+    resolve: (value: string) => void;
+    reject: (reason?: any) => void;
+    timer: number;
+};
+
+const androidCloudPending = new Map<string, CloudBackupPendingResolver>();
+let androidCloudReqSeq = 0;
+
+const ensureAndroidCallbackHook = () => {
+    if (!window.__youthCloudBackupResolve) {
+        window.__youthCloudBackupResolve = (reqId: string, payload: string) => {
+            const pending = androidCloudPending.get(reqId);
+            if (!pending) {
+                return;
+            }
+            androidCloudPending.delete(reqId);
+            window.clearTimeout(pending.timer);
+            pending.resolve(payload);
+        };
+    }
+};
+
+const callAndroidAsync = <T>(invoke: (reqId: string) => void, timeoutMs = 45000): Promise<T> => {
+    ensureAndroidCallbackHook();
+    return new Promise<T>((resolve, reject) => {
+        const reqId = `cb_${Date.now()}_${++androidCloudReqSeq}`;
+        const timer = window.setTimeout(() => {
+            if (androidCloudPending.delete(reqId)) {
+                reject(new Error("Android 云端备份请求超时"));
+            }
+        }, timeoutMs);
+        androidCloudPending.set(reqId, {
+            resolve: (raw: string) => {
+                try {
+                    resolve(JSON.parse(raw) as T);
+                } catch (err) {
+                    reject(err);
+                }
+            },
+            reject,
+            timer,
+        });
+        try {
+            invoke(reqId);
+        } catch (err) {
+            if (androidCloudPending.delete(reqId)) {
+                window.clearTimeout(timer);
+            }
+            reject(err);
+        }
+    });
+};
+
+const isAndroidCloudBridge = (): boolean => Boolean(window.JSAndroid?.cloudBackupStatus);
+
+type CloudBackupBridge = {
+    isAndroid: boolean;
+    status: () => Promise<CloudBackupStatus>;
+    test: (payload: Record<string, any>) => Promise<CloudBackupStatus>;
+    configure: (payload: Record<string, any>) => Promise<CloudBackupStatus>;
+    start: (memo: string) => Promise<CloudBackupStatus>;
+    snapshots: (deviceFilter: string) => Promise<CloudBackupSnapshotsResponse>;
+    restoreStart: (deviceID: string, snapshotID: string, targetDir: string, passphrase: string, recoveryKey: string) => Promise<CloudBackupStatus>;
+    clearIsolation: () => Promise<CloudBackupStatus>;
+    exportRecovery: (targetPath?: string) => Promise<CloudBackupStatus>;
+};
+
+const createCloudBackupBridge = (): CloudBackupBridge => {
+    if (isAndroidCloudBridge()) {
+        return {
+            isAndroid: true,
+            status: async () => JSON.parse(window.JSAndroid.cloudBackupStatus()) as CloudBackupStatus,
+            test: (payload) => callAndroidAsync<CloudBackupStatus>((reqId) => {
+                window.JSAndroid.cloudBackupTestAsync(reqId, JSON.stringify(payload));
+            }),
+            configure: (payload) => callAndroidAsync<CloudBackupStatus>((reqId) => {
+                window.JSAndroid.cloudBackupConfigureAsync(reqId, JSON.stringify(payload));
+            }, 60000),
+            start: async (memo) => JSON.parse(window.JSAndroid.cloudBackupStart(memo, false, false)) as CloudBackupStatus,
+            snapshots: (deviceFilter) => callAndroidAsync<CloudBackupSnapshotsResponse>((reqId) => {
+                window.JSAndroid.cloudBackupSnapshotsAsync(reqId, deviceFilter);
+            }),
+            restoreStart: async (deviceID, snapshotID, _targetDir, passphrase, recoveryKey) =>
+                JSON.parse(window.JSAndroid.cloudBackupRestoreStart(deviceID, snapshotID, passphrase, recoveryKey)) as CloudBackupStatus,
+            clearIsolation: async () => JSON.parse(window.JSAndroid.cloudBackupClearIsolation(true)) as CloudBackupStatus,
+            exportRecovery: async () => JSON.parse(window.JSAndroid.cloudBackupExportRecovery()) as CloudBackupStatus,
+        };
+    }
+    return {
+        isAndroid: false,
+        status: () => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStatus", {}),
+        test: (payload) => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupTest", payload),
+        configure: (payload) => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupConfigure", payload),
+        start: (memo) => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStart", {
+            memo,
+            fullCheck: false,
+            force: false,
+        }),
+        snapshots: (deviceFilter) => postJSON<CloudBackupSnapshotsResponse>("/api/sync/youthCloudBackupSnapshots", {
+            deviceFilter,
+        }),
+        restoreStart: (deviceID, snapshotID, targetDir, passphrase, recoveryKey) =>
+            postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupRestoreStart", {
+                deviceID,
+                snapshotID,
+                targetDir,
+                passphrase,
+                recoveryKey,
+            }),
+        clearIsolation: () => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupClearIsolation", {confirm: true}),
+        exportRecovery: (targetPath) => postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupExportRecovery", {targetPath: targetPath || ""}),
+    };
+};
+
+const describeStatus = (st: CloudBackupStatus, isAndroid: boolean): {text: string; isError: boolean} => {
     if (!st.supported) {
-        return {text: "当前平台暂不支持桌面端 DPAPI 凭据保护。", isError: true};
+        return {
+            text: isAndroid ? "当前设备暂不支持 Android Keystore 凭据保护。" : "当前平台暂不支持桌面端 DPAPI 凭据保护。",
+            isError: true,
+        };
     }
     if (st.running) {
         const p: CloudBackupProgress = st.progress || {
@@ -288,6 +406,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     let latestState: CloudBackupStatus | null = null;
     let snapshots: CloudBackupSnapshotManifest[] = [];
     let historyLoadedOnce = false;
+    const bridge = createCloudBackupBridge();
 
     const collectConfigPayload = () => ({
         region: regionInput.value.trim(),
@@ -330,7 +449,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
                         <div>文件 ${snap.fileCount} 项 · 总量 ${escapeHtml(formatBytes(snap.totalSize))} · 本次上传 ${escapeHtml(formatBytes(snap.uploadedBytes))} · 上次局域网同步：${escapeHtml(lanText)}${memoLine}</div>
                     </div>
                     <div class="fn__space"></div>
-                    <button class="b3-button b3-button--outline fn__flex-center" data-cloud-restore-idx="${idx}"${taskBusy ? " disabled" : ""}>恢复到空目录</button>
+                    <button class="b3-button b3-button--outline fn__flex-center" data-cloud-restore-idx="${idx}"${taskBusy ? " disabled" : ""}>${bridge.isAndroid ? "隔离恢复" : "恢复到空目录"}</button>
                 </div>
             </div>`;
         }).join("<div class=\"fn__hr\"></div>");
@@ -344,9 +463,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         refreshHistoryBtn.disabled = true;
         renderHistory();
         try {
-            const resp = await postJSON<CloudBackupSnapshotsResponse>("/api/sync/youthCloudBackupSnapshots", {
-                deviceFilter: filterSelect.value,
-            });
+            const resp = await bridge.snapshots(filterSelect.value);
             if (!resp.ok) {
                 snapshots = [];
                 historyListEl.innerHTML = `<div class="b3-label__text ft__error">${escapeHtml(resp.error || "读取云端历史列表失败")}</div>`;
@@ -376,8 +493,9 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             repoIDInput.value = st.config.repoID || "";
             formHydrated = true;
         }
+        const credStoreName = bridge.isAndroid ? "Android Keystore" : "Windows DPAPI";
         akInput.placeholder = st.config?.accessKeyIdHint ? `已加密保存（${st.config.accessKeyIdHint}），留空保留原值` : "专用 RAM 子账号 AccessKey ID";
-        skInput.placeholder = st.config?.hasCredentials ? "已通过 Windows DPAPI 加密保存，留空保留原值" : "专用 RAM 子账号 AccessKey Secret";
+        skInput.placeholder = st.config?.hasCredentials ? `已通过 ${credStoreName} 加密保存，留空保留原值` : "专用 RAM 子账号 AccessKey Secret";
         passInput.placeholder = st.vaultUnlocked ? "仓库已解锁；留空保留当前加密主密钥" : "首次创建请设置高强度恢复密码（切勿遗忘）";
 
         // 恢复副本隔离提醒横幅
@@ -389,7 +507,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             isolationText.textContent = `当前工作空间来自云端恢复副本（${src}），内核已自动禁止局域网自动与手动同步，防止旧版本数据覆盖其他设备。确认笔记与账本核对无误后，可手动解除隔离。`;
         }
 
-        const desc = describeStatus(st);
+        const desc = describeStatus(st, bridge.isAndroid);
         statusEl.textContent = desc.text;
         statusEl.classList.toggle("ft__error", desc.isError);
 
@@ -408,7 +526,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         if (st.config?.keyPrefix) {
             metaParts.push(`自定义前缀：${st.config.keyPrefix}`);
         }
-        detailEl.textContent = metaParts.join(" · ") || "凭据采用本机 Windows DPAPI 加密保存，笔记与索引上传前经 AES-256-GCM 客户端加密。";
+        detailEl.textContent = metaParts.join(" · ") || `凭据采用本机 ${credStoreName} 加密保存，笔记与索引上传前经 AES-256-GCM 客户端加密。`;
 
         const anyTaskRunning = Boolean(st.running) || Boolean(st.restoreRunning);
         const disableActions = actionBusy || anyTaskRunning || !st.supported;
@@ -429,7 +547,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
 
     const refreshStatus = async () => {
         try {
-            const st = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStatus", {});
+            const st = await bridge.status();
             render(st);
         } catch (error) {
             statusEl.textContent = `读取云端备份状态失败：${error instanceof Error ? error.message : String(error)}`;
@@ -446,7 +564,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             render(latestState);
         }
         try {
-            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupTest", collectConfigPayload());
+            const res = await bridge.test(collectConfigPayload());
             if (!res.ok) {
                 showMessage(res.error || "连接测试失败", 6000, "error");
             } else {
@@ -469,7 +587,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             render(latestState);
         }
         try {
-            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupConfigure", collectConfigPayload());
+            const res = await bridge.configure(collectConfigPayload());
             if (!res.ok) {
                 showMessage(res.error || "保存配置失败", 6000, "error");
             } else {
@@ -494,11 +612,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         actionBusy = true;
         try {
-            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupStart", {
-                memo: "Windows 手动增量备份",
-                fullCheck: false,
-                force: false,
-            });
+            const res = await bridge.start(bridge.isAndroid ? "Android 手动增量备份" : "Windows 手动增量备份");
             if (!res.ok) {
                 showMessage(res.error || "启动备份失败", 6000, "error");
             } else {
@@ -516,6 +630,23 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         if (actionBusy) {
             return;
         }
+        if (bridge.isAndroid) {
+            actionBusy = true;
+            try {
+                const res = await bridge.exportRecovery();
+                if (!res.ok) {
+                    showMessage(res.error || "导出离线恢复密钥失败", 6000, "error");
+                } else {
+                    showMessage(res.message || "离线恢复密钥已导出。", 8000);
+                }
+            } catch (error) {
+                showMessage(`导出失败：${error instanceof Error ? error.message : String(error)}`, 6000, "error");
+            } finally {
+                actionBusy = false;
+                await refreshStatus();
+            }
+            return;
+        }
         /// #if !BROWSER
         const dialog = await ipcRenderer.invoke(Constants.SIYUAN_GET, {
             cmd: "showSaveDialog",
@@ -527,7 +658,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         }
         actionBusy = true;
         try {
-            const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupExportRecovery", {targetPath: dialog.filePath});
+            const res = await bridge.exportRecovery(dialog.filePath);
             if (!res.ok) {
                 showMessage(res.error || "导出离线恢复密钥失败", 6000, "error");
             } else {
@@ -540,7 +671,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             await refreshStatus();
         }
         /// #else
-        showMessage("请在 Windows 桌面端导出离线恢复密钥。", 5000, "error");
+        showMessage("请在桌面端或 Android 客户端导出离线恢复密钥。", 5000, "error");
         /// #endif
     });
 
@@ -555,7 +686,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             confirm: async () => {
                 actionBusy = true;
                 try {
-                    const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupClearIsolation", {confirm: true});
+                    const res = await bridge.clearIsolation();
                     if (!res.ok) {
                         showMessage(res.error || "解除隔离失败", 6000, "error");
                         return false;
@@ -590,6 +721,32 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
         if (!snap) {
             return;
         }
+        if (bridge.isAndroid) {
+            confirmDialog({
+                title: "确认隔离恢复历史快照",
+                text: `将把 ${formatWhen(snap.createdAt, "未知时间")}（${snap.deviceName || snap.deviceID}，${snap.fileCount} 文件 / ${formatBytes(snap.totalSize)}）恢复到手机应用存储下的独立新目录（restored-${snap.snapshotID}）。\n\n恢复不会修改当前正在使用的工作空间，且恢复副本默认禁止局域网同步。`,
+                confirmLabel: "开始恢复",
+                confirm: async () => {
+                    actionBusy = true;
+                    try {
+                        const res = await bridge.restoreStart(snap.deviceID, snap.snapshotID, "", passInput.value, "");
+                        if (!res.ok) {
+                            showMessage(res.error || "启动隔离恢复失败", 7000, "error");
+                            return false;
+                        }
+                        render(res);
+                        return true;
+                    } catch (error) {
+                        showMessage(`启动恢复失败：${error instanceof Error ? error.message : String(error)}`, 7000, "error");
+                        return false;
+                    } finally {
+                        actionBusy = false;
+                        await refreshStatus();
+                    }
+                },
+            });
+            return;
+        }
         /// #if !BROWSER
         const result = await ipcRenderer.invoke(Constants.SIYUAN_GET, {
             cmd: "showOpenDialog",
@@ -607,13 +764,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             confirm: async () => {
                 actionBusy = true;
                 try {
-                    const res = await postJSON<CloudBackupStatus>("/api/sync/youthCloudBackupRestoreStart", {
-                        deviceID: snap.deviceID,
-                        snapshotID: snap.snapshotID,
-                        targetDir,
-                        passphrase: passInput.value,
-                        recoveryKey: "",
-                    });
+                    const res = await bridge.restoreStart(snap.deviceID, snap.snapshotID, targetDir, passInput.value, "");
                     if (!res.ok) {
                         showMessage(res.error || "启动隔离恢复失败", 7000, "error");
                         return false;
@@ -630,7 +781,7 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
             },
         });
         /// #else
-        showMessage("请在 Windows 桌面端执行隔离恢复到空目录。", 5000, "error");
+        showMessage("请在桌面端或 Android 客户端执行隔离恢复。", 5000, "error");
         /// #endif
     });
 

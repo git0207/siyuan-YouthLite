@@ -67,6 +67,7 @@ interface CSSStyleDeclarationElectron extends CSSStyleDeclaration {
 interface Window {
     handleOIDCCallback?: (callbackURL: string) => void;
     handleOIDCAuthError?: (message: string) => void;
+    __youthCloudBackupResolve?: (reqId: string, payload: string) => void;
     DOMPurify: {
         sanitize(dirty: string, options?: any): string;
     };
@@ -238,6 +239,14 @@ interface Window {
         lanImportPair?(content: string): string
         lanSyncWorkspace?(decisionsJson: string): string
         lanReadRecovery?(ticket: string): string
+        cloudBackupStatus?(): string
+        cloudBackupTestAsync?(reqId: string, payloadJson: string): void
+        cloudBackupConfigureAsync?(reqId: string, payloadJson: string): void
+        cloudBackupStart?(memo: string, fullCheck: boolean, force: boolean): string
+        cloudBackupSnapshotsAsync?(reqId: string, deviceFilter: string): void
+        cloudBackupRestoreStart?(deviceID: string, snapshotID: string, passphrase: string, recoveryKey: string): string
+        cloudBackupClearIsolation?(confirm: boolean): string
+        cloudBackupExportRecovery?(): string
     };
     JSHarmony: {
         openMarkdownEditor?(): void

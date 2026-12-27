@@ -2,13 +2,13 @@
 // Copyright (c) 2020-present, b3log.org
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build !windows
+//go:build !windows && !unix && !linux && !android && !darwin
 
 package backuprepo
 
 import "math"
 
-// AvailableDiskBytes 非 Windows 平台占位实现；Android/Linux 接入时按平台补齐 statfs。
+// AvailableDiskBytes 其他平台占位实现。
 func AvailableDiskBytes(_ string) (uint64, error) {
 	return math.MaxUint64, nil
 }

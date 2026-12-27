@@ -2,9 +2,7 @@ import {openInputDialog} from "../../dialog/inputDialog";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import type {SettingTabBuilder} from "../setting/builder";
 import {registerYouthLanSyncGroup} from "./youthLanSync";
-/// #if !MOBILE
 import {registerYouthCloudBackupGroup} from "./youthCloudBackup";
-/// #endif
 /// #if MOBILE
 import {registerAccountGroup} from "./accountUi";
 /// #endif
@@ -373,8 +371,6 @@ export const registerSyncTab = (tab: SettingTabBuilder) => {
     registerSyncGroup(tab);
 /// #endif
     registerYouthLanSyncGroup(tab);
-/// #if !MOBILE
     registerYouthCloudBackupGroup(tab);
-/// #endif
     registerRepoGroup(tab);
 };
