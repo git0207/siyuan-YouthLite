@@ -79,13 +79,13 @@ describe("mobile bottom bar config", () => {
         assert.deepEqual(config.actions, ["tabs", "forward", "documents", "back", "search"]);
     });
 
-    it("supports inbox, backlinks, the agent, spaced repetition, and forward as configurable actions", () => {
+    it("supports backlinks, the agent, spaced repetition, and forward as configurable actions and drops removed inbox", () => {
         const config = normalizeMobileBottomBarConfig({
             version: MOBILE_BOTTOM_BAR_CONFIG_VERSION,
             actions: ["inbox", "backlink", "agent", "spacedRepetition", "forward"],
         });
 
-        assert.deepEqual(config.actions, ["inbox", "backlink", "agent", "spacedRepetition", "forward"]);
+        assert.deepEqual(config.actions, ["back", "backlink", "agent", "spacedRepetition", "forward"]);
     });
 
     it("supports selecting and quickly creating daily notes", () => {

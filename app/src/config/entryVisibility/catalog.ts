@@ -954,10 +954,6 @@ export const entryCatalog: IEntryCatalogSection[] = [
             node("endRecord", lang("endRecord"), false),
             node("netImg2LocalAsset", lang("netImg2LocalAsset")),
             node("netAssets2LocalAssets", lang("netAssets2LocalAssets"), false),
-/// #if MOBILE
-            node("uploadAssets2CDN", lang("uploadAssets2CDN"), false),
-            node("share2Liandi", lang("share2Liandi"), false),
-/// #endif
             node("loadAllContent", lang("loadAllContent")),
             node("keepLazyLoad", lang("keepLazyLoad")),
             separator("separator_1"),

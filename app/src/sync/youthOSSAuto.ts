@@ -417,8 +417,7 @@ const performSync = async (trigger: TOSSSyncTrigger, decisions: string[]): Promi
         const blockedKey = blocked.map((item) => item.Ticket).join(",");
         if (trigger === "auto" && blockedKey !== lastNotifiedBlocked) {
             lastNotifiedBlocked = blockedKey;
-            const tab = mobileBridge() ? "账号同步" : "数据仓库";
-            showMessage(`阿里云 OSS 同步发现 ${blocked.length} 个账本冲突，请在「设置 → ${tab} → 云端加密备份（阿里云 OSS）」选择采用版本。`, 8000, "error");
+            showMessage(`阿里云 OSS 同步发现 ${blocked.length} 个账本冲突，请在「设置 → 数据仓库 → 云端加密备份（阿里云 OSS）」选择采用版本。`, 8000, "error");
         }
         return result;
     }

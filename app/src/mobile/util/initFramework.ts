@@ -4,7 +4,7 @@ import {openStandaloneDatabaseItemByURI} from "../../protyle/render/av/openStand
 import {closeModel, closePanel} from "./closePanel";
 import {getCurrentEditor, openMobileFileById} from "../editor";
 import {openMobileOnboarding} from "../../onboarding";
-import {getEventName, isDisabledFeature, isInMobileApp} from "../../protyle/util/compatibility";
+import {isDisabledFeature, isInMobileApp} from "../../protyle/util/compatibility";
 import {fetchPost} from "../../util/fetch";
 import {setInlineStyle} from "../../util/assets";
 import {renderSnippet} from "../../config/util/snippets";
@@ -20,8 +20,6 @@ import {MobileBacklinks} from "../dock/MobileBacklinks";
 import {MobileBookmarks} from "../dock/MobileBookmarks";
 import {MobileTags} from "../dock/MobileTags";
 import {activeBlur, initKeyboardToolbar} from "./keyboardToolbar";
-import {syncGuide} from "../../sync/syncGuide";
-import {Inbox} from "../../layout/dock/Inbox";
 import type {App} from "../../index";
 import {checkFold} from "../../util/noRelyPCFunction";
 import {activateQueuedAVLocate, queueAVLocateRequest} from "../../protyle/render/av/locate";
@@ -227,8 +225,6 @@ const updateDock = (app: App, type: string, element: HTMLElement) => {
         } else {
             window.siyuan.mobile.docks.tag.update();
         }
-    } else if (type === "inbox" && !window.siyuan.mobile.docks.inbox) {
-        window.siyuan.mobile.docks.inbox = new Inbox(app, element);
     } else if (type === "agent") {
         void import("../agent/MobileAgentChat").then(({activateMobileAgent}) => {
             activateMobileAgent(app, element);
@@ -346,10 +342,6 @@ export const initFramework = async (app: App, isStart: boolean) => {
     document.getElementById("toolbarMore").addEventListener("click", () => {
         popMenu();
     });
-    document.getElementById("toolbarSync").addEventListener(getEventName(), () => {
-        syncGuide(app);
-    });
-    document.getElementById("toolbarSync").setAttribute("aria-label", window.siyuan.languages.accountSync);
     document.getElementById("modelClose").addEventListener("click", () => {
         closeModel();
     });

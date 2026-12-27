@@ -272,7 +272,7 @@ func RefreshCheckJob2H() {
 }
 
 func RefreshCheckJob6H() {
-	go refreshCheckDownloadInstallPkg()
+	// 二次开发定制版禁用官方新版自动检查与安装包下载。
 }
 
 func refreshSubscriptionExpirationRemind() {

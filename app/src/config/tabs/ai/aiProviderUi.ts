@@ -178,7 +178,6 @@ export const genProviderCardsHtml = (): string => `<div class="b3-label config-i
         </button>
     </div>
     <div class="fn__hr"></div>
-    ${window.siyuan.mobile ? "<div data-builtin-ai-wallet></div>" : ""}
     <div id="aiProviderCards"></div>
 </div>`;
 
@@ -1018,9 +1017,6 @@ export const mountProviderCards = (root: HTMLElement) => {
         return;
     }
     renderProviderCards(root);
-    /// #if MOBILE
-    mountBuiltinAIProviderCard(root);
-    /// #endif
     block.addEventListener("click", (event) => {
         const actionElement = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
         const action = actionElement?.dataset.action;

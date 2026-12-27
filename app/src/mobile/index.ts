@@ -68,8 +68,7 @@ import {isNotEditBlock} from "../protyle/wysiwyg/getBlock";
 import {updateCardHV} from "../card/util";
 import {mobileKeydown} from "./util/keydown";
 import {correctHotkey} from "../boot/globalEvent/commonHotkey";
-import {bindBuiltinAIAppStoreRecovery, processIOSPurchaseResponse} from "../util/iOSPurchase";
-import {restorePendingBuiltinAIRequests} from "../ai/builtinPending";
+import {processIOSPurchaseResponse} from "../util/iOSPurchase";
 import {nbsp2space} from "../protyle/util/normalizeText";
 import {armKeyboardLock, callMobileAppShowKeyboard, canInput, setWebViewFocusable} from "./util/mobileAppUtil";
 import {hideAllElements} from "../protyle/ui/hideElements";
@@ -233,7 +232,6 @@ class App {
             await ensureLute({reloadOnFailure: false});
             addScript(`${Constants.PROTYLE_CDN}/js/protyle-html.js?v=${Constants.SIYUAN_VERSION}`, "protyleWcHtmlScript");
             window.siyuan.config = systemConfig(confResponse.data.conf);
-            bindBuiltinAIAppStoreRecovery();
             window.siyuan.isPublish = confResponse.data.isPublish;
             applyPlatformClasses();
             correctHotkey(siyuanApp);
@@ -267,32 +265,28 @@ class App {
                     } else if (!isInIOS()) {
                         document.querySelector('meta[name="viewport"]').setAttribute("content", "width=device-width, height=device-height, interactive-widget=resizes-visual, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover");
                     }
-                    fetchPost("/api/setting/getCloudUser", {cached: true}, guardStartup<IWebSocketData>(async userResponse => {
-                        window.siyuan.user = userResponse.data && "userId" in userResponse.data ? userResponse.data : null;
-                        restorePendingBuiltinAIRequests();
-                        await ensureOnboarding();
-                        fetchPost("/api/system/getEmojiConf", {}, guardStartup<IWebSocketData>(async emojiResponse => {
-                            window.siyuan.emojis = emojiResponse.data as IEmoji[];
-                            await setNoteBook();
-                            await initMobileWithLoading(async () => {
-                                await appearanceConfigApi.apply(window.siyuan.config.appearance);
-                                initAssets(true);
-                                await initFramework(this, confResponse.data.start);
-                                initRightMenu(this);
-                                openChangelog();
-                            });
-                            window.siyuan.isReady = true;
-                            finishMobileSystemUris(this);
-                            mainWs.flushMainMessages();
-                            bootSync();
-                            startYouthLanAutoSync();
-                            startYouthOSSAutoSync();
-                            if (window.JSAndroid?.cloudBackupStatus) {
-                                startYouthDailyBackup(createCloudBackupBridge());
-                            }
-                            completeStartup();
-                            fetchPost("/api/setting/getCloudUser", {});
-                        }), undefined, startupRequestFailed);
+                    window.siyuan.user = null;
+                    await ensureOnboarding();
+                    fetchPost("/api/system/getEmojiConf", {}, guardStartup<IWebSocketData>(async emojiResponse => {
+                        window.siyuan.emojis = emojiResponse.data as IEmoji[];
+                        await setNoteBook();
+                        await initMobileWithLoading(async () => {
+                            await appearanceConfigApi.apply(window.siyuan.config.appearance);
+                            initAssets(true);
+                            await initFramework(this, confResponse.data.start);
+                            initRightMenu(this);
+                            openChangelog();
+                        });
+                        window.siyuan.isReady = true;
+                        finishMobileSystemUris(this);
+                        mainWs.flushMainMessages();
+                        bootSync();
+                        startYouthLanAutoSync();
+                        startYouthOSSAutoSync();
+                        if (window.JSAndroid?.cloudBackupStatus) {
+                            startYouthDailyBackup(createCloudBackupBridge());
+                        }
+                        completeStartup();
                     }), undefined, startupRequestFailed);
                 }), reportStartupError);
             }), reportStartupError);

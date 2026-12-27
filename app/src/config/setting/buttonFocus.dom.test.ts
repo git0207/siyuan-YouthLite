@@ -103,7 +103,7 @@ for (const [entry, theme] of [["base", "daylight"], ["base", "midnight"], ["mobi
                         outline: string; disabled: boolean; x: number; y: number;
                     }[]>;
                 const initial = await read();
-                if (initial.length !== 15) throw Error("Expected settings and database actions");
+                if (initial.length !== 14) throw Error("Expected settings and database actions");
                 for (const [index, action] of initial.entries()) {
                     const point = {x: action.x, y: action.y};
                     await contents.debugger.sendCommand("Input.dispatchMouseEvent", {type: "mouseMoved", ...point});

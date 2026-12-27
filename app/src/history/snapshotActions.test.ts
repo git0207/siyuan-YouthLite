@@ -16,7 +16,7 @@ test("snapshot actions retain platform presentation, order and read-only behavio
             for (const readonly of [false, true]) {
                 const editable = type.startsWith("getRepo") && !readonly;
                 const html = renderSnapshotActions(type, languages, mobile, readonly);
-                const visibleActions = mobile ? expected : expected.filter(id => id !== "uploadSnapshot");
+                const visibleActions = expected.filter(id => id !== "uploadSnapshot");
                 assert.deepEqual([...html.matchAll(/data-type="([^"]+)"/g)].map(match => match[1]),
                     editable ? ["editSnapshotMemo", ...visibleActions] : visibleActions);
                 assert.doesNotMatch(html, /fn__flex-1/);

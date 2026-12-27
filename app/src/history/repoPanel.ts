@@ -126,17 +126,14 @@ export const initRepoPanel = (root: HTMLElement, render: (pane: Element, page: n
 <div class="history__snapshot-message fn__none" data-role="result" aria-live="polite"></div>`;
     const columns = root.querySelector(".history__snapshot-columns");
     const pluginPanel = root.querySelector<HTMLElement>('[data-role="plugins"]');
-    const sources: RepoSource[] = isMobile() ? ["local", "cloud"] : ["local"];
+    const sources: RepoSource[] = ["local"];
     for (const source of sources) {
         const pane = document.createElement("div");
         pane.className = "history__repo history__snapshot-pane";
         pane.dataset.repoSource = source;
         pane.innerHTML = `<div class="history__snapshot-toolbar history__snapshot-heading">
     <span class="history__snapshot-label">${source === "local" ? lang.localSnapshot : lang.cloudSnapshot}</span>
-    ${isMobile() ? `<div class="history__snapshot-sources">
-        <button class="b3-button b3-button--text" data-action="local" aria-pressed="true">${lang.localSnapshot}</button>
-        <button class="b3-button b3-button--text" data-action="cloud" aria-pressed="false">${lang.cloudSnapshot}</button>
-    </div>` : ""}<span class="fn__flex-1"></span>
+    <span class="fn__flex-1"></span>
     <button class="b3-button b3-button--text${canPurgeRepo(source, window.siyuan.config.sync.provider) ? "" : " fn__none"}" data-action="purge">${source === "local" ? lang.dataRepoPurge : lang.cloudStoragePurge}</button>
     <button class="block__icon block__icon--show history__snapshot-mobile-control" data-action="source-more" aria-label="${lang.more}"><svg><use xlink:href="#iconMore"></use></svg></button>
 </div>

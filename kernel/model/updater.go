@@ -25,16 +25,6 @@ import (
 )
 
 func getNewVerInstallPkgPath(preserve bool) string {
-	if skipNewVerInstallPkg() {
-		return ""
-	}
-
-	for _, installDir := range []string{sharedInstallPackageDir(), filepath.Join(util.TempDir, "install")} {
-		if path := readyInstallPackagePath(installDir, util.Ver,
-			Conf.LoadSystem().UpdateChannel, currentInstallPackageSuffix(), Conf.CookieKey, preserve); path != "" {
-			return path
-		}
-	}
 	return ""
 }
 
@@ -47,28 +37,7 @@ var checkDownloadInstallPkgLock = sync.Mutex{}
 var errUpdatePackageUnavailable = errors.New("update package is unavailable")
 
 func checkDownloadInstallPkg(notifyPackageUnavailable bool) {
-	defer logging.Recover()
-
-	if skipNewVerInstallPkg() || !Conf.LoadSystem().DownloadInstallPkg {
-		return
-	}
-
-	if !checkDownloadInstallPkgLock.TryLock() {
-		return
-	}
-	defer checkDownloadInstallPkgLock.Unlock()
-
-	pkg, err := getUpdatePkg()
-	if err != nil {
-		if notifyPackageUnavailable && errors.Is(err, errUpdatePackageUnavailable) {
-			if release, releaseErr := getUpdateRelease(false); nil == releaseErr && !isVersionUpToDate(release.Version) {
-				pushNewVersionNotification(release)
-			}
-		}
-		return
-	}
-
-	installUpdatePackage(pkg)
+	// 二次开发定制版禁用官方新版安装包自动下载。
 }
 
 func installUpdatePackage(pkg *installPackageDownload) {
@@ -138,33 +107,9 @@ func getReleaseInstallPackage(release *updateRelease) (ret *installPackageDownlo
 	return
 }
 
-// DownloadUpdate 只下载当前通道中与通知版本一致的安装包，不修改自动下载设置。
+// DownloadUpdate 在二次开发定制版中禁用，禁止下载官方新版安装包。
 func DownloadUpdate(version string) error {
-	if skipNewVerInstallPkg() || version == "" {
-		return errUpdatePackageUnavailable
-	}
-	release, err := getUpdateRelease(false)
-	if err != nil {
-		return err
-	}
-	if release.Version != version {
-		pushNewVersionNotification(release)
-		return errUpdatePackageUnavailable
-	}
-	pkg, err := getReleaseInstallPackage(release)
-	if err != nil {
-		return err
-	}
-	go func() {
-		defer logging.Recover()
-		if !checkDownloadInstallPkgLock.TryLock() {
-			util.PushUpdateMsg("update-pkg-downloading", Conf.Language(421), 7000)
-			return
-		}
-		defer checkDownloadInstallPkgLock.Unlock()
-		installUpdatePackage(pkg)
-	}()
-	return nil
+	return errUpdatePackageUnavailable
 }
 
 func downloadInstallPkg(pkgURL string, metadata *installPackageMetadata) (err error) {
@@ -323,28 +268,7 @@ func getAnnouncements() (ret []*Announcement) {
 }
 
 func CheckUpdate(showMsg bool) {
-	if !showMsg {
-		return
-	}
-
-	if Conf.System.Load().IsMicrosoftStore {
-		return
-	}
-
-	release, err := getUpdateRelease(showMsg)
-	if err != nil {
-		return
-	}
-
-	if isVersionUpToDate(release.Version) {
-		util.PushUpdateMsg("update-notify", Conf.Language(10), 3000)
-	} else {
-		pushNewVersionNotification(release)
-	}
-	go func() {
-		defer logging.Recover()
-		checkDownloadInstallPkg(false)
-	}()
+	// 二次开发定制版禁用官方新版检查与推送。
 }
 
 func pushNewVersionNotification(release *updateRelease) {

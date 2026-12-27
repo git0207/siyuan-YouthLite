@@ -7,10 +7,6 @@ import {exportConfigApi} from "../tabs/exportRuntime";
 import {searchConfigApi} from "../tabs/searchRuntime";
 import {appearanceConfigApi} from "../tabs/appearanceRuntime";
 import {patchSyncConfig} from "../tabs/syncRuntime";
-/// #if MOBILE
-import {mountSyncTabExtras} from "../tabs/syncRuntime";
-import {refreshCloudUser} from "../tabs/accountUi";
-/// #endif
 import {mountAccessTab} from "../tabs/accessRuntime";
 import {collectAssetsTabSearchStrings, mountAssetsTab} from "../assets";
 import {mountOCRTab, registerOCRTab, updateOCRTabBorders} from "../ocr";
@@ -121,13 +117,9 @@ const createSettingTabs = () => {
         /// #endif
         sync: setting.tab({
             id: "sync",
-            icon: window.siyuan.mobile ? "iconCloud" : "iconDatabaseBackup",
-            title: () => window.siyuan.mobile ? window.siyuan.languages.accountSync : window.siyuan.languages.dataRepo,
+            icon: "iconDatabaseBackup",
+            title: () => window.siyuan.languages.dataRepo,
             defaultSave: patchSyncConfig,
-/// #if MOBILE
-            afterMount: mountSyncTabExtras,
-            onShow: (root) => { void refreshCloudUser(false, root); },
-/// #endif
         }, registerSyncTab),
         access: setting.tab({
             id: "access",

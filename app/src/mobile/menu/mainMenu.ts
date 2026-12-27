@@ -10,7 +10,6 @@ import {exitSiYuan, lockScreen} from "../../dialog/processSystem";
 import {openHistory} from "../../history/history";
 import {toggleMenu} from "../../menus/menuToggle";
 import {flashcardMenuActions} from "../../card/flashcardMenu";
-import {syncGuide} from "../../sync/syncGuide";
 import {commandPanel} from "../../boot/globalEvent/command/panel";
 import {openTopBarMenu} from "../../plugin/openTopBarMenu";
 import {openDataMigration} from "../../menus/dataMigration";
@@ -91,7 +90,6 @@ export const MOBILE_MAIN_MENU_GROUPS: IMobileMainMenuGroup[] = [{
         dockItem("menuBookmark", "bookmark", "iconBookmark", lang("bookmark")),
         dockItem("menuTag", "tag", "iconTag", lang("tag")),
         dockItem("menuBacklink", "backlink", "iconLink", lang("backlinks")),
-        dockItem("menuInbox", "inbox", "iconInbox", lang("inbox")),
         {
             id: "menuRecent",
             icon: "iconRecentDocs",
@@ -230,13 +228,6 @@ export const MOBILE_MAIN_MENU_GROUPS: IMobileMainMenuGroup[] = [{
     title: lang("mobileMenuDataManagement"),
     hidden: isReadonly,
     entries: [{
-        id: "menuSyncNow",
-        icon: "iconCloudSucc",
-        label: lang("syncNow"),
-        click(app) {
-            syncGuide(app);
-        },
-    }, {
         id: "menuHistory",
         icon: "iconHistory",
         label: lang("dataHistory"),

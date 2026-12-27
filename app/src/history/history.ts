@@ -1098,28 +1098,7 @@ const bindEvent = (app: App, element: Element, dialog?: Dialog) => {
                     placeholder: window.siyuan.languages.tagSnapshotTip,
                     confirmText: window.siyuan.languages.tagSnapshot,
                     awaitConfirm: isMobile(),
-                    actions: isMobile() ? [{
-                        text: window.siyuan.languages.tagSnapshotUpload,
-                        position: "afterConfirm",
-                        onClick: (value, genTagDialog) => {
-                            if (isMobile()) {
-                                void genTagDialog.runPending(() => submitTag(value, true));
-                                return;
-                            }
-                            fetchPost("/api/repo/tagSnapshot", {
-                                id: target.parentElement.getAttribute("data-id"),
-                                name: value
-                            }, () => {
-                                fetchPost("/api/repo/uploadCloudSnapshot", {
-                                    tag: value,
-                                    id: target.parentElement.getAttribute("data-id")
-                                }, () => {
-                                    renderRepo(repoRoot, 1);
-                                });
-                            });
-                            genTagDialog.destroy();
-                        },
-                    }] : [],
+                    actions: [],
                     onConfirm: (value, genTagDialog) => {
                         if (isMobile()) return submitTag(value, false);
                         fetchPost("/api/repo/tagSnapshot", {

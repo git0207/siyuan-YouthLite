@@ -176,7 +176,7 @@ test("onboarding keeps the import and guide actions and the desktop welcome card
     await mobile.openInitial();
     const dialog = mobile.dialogs[0];
     assert.match(dialog.options.content, /data-type="import"/);
-    assert.match(dialog.options.content, /data-type="sync"/);
+    assert.doesNotMatch(dialog.options.content, /data-type="sync"/);
     dialog.element.click("import");
     assert.deepEqual(mobile.entries, ["doc", "box"]);
     assert.equal(mobile.config.onboarding.dismissed, false);

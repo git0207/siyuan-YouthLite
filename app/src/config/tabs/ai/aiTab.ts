@@ -17,7 +17,6 @@ import {
 import {
     genProviderCardsHtml,
     mountProviderCards,
-    mountBuiltinAIProviderCard,
     genGroupedModelPickerHtml,
     mountGroupedModelPicker,
 } from "./aiProviderUi";
@@ -395,14 +394,6 @@ export const registerAiTab = (tab: SettingTabBuilder) => {
     if (isDisabledFeature("ai-unrestricted-providers")) {
         const provider = window.siyuan.config.ai.providers[0];
         const group = tab.group("providers", window.siyuan.languages.apiProvider);
-        /// #if MOBILE
-        group.slot({
-            key: "builtinAI",
-            keywords: [window.siyuan.languages.aiBuiltinProvider],
-            html: () => "<div data-builtin-ai-wallet></div>",
-            afterMount: root => mountBuiltinAIProviderCard(root),
-        });
-        /// #endif
         if (provider) {
             group.textBlock("deepSeekApiKey", {
                 title: window.siyuan.languages.apiKey,
