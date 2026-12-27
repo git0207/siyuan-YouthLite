@@ -1,6 +1,6 @@
 import {isMobileLandscape} from "./orientation";
 
-const MOBILE_TOP_BAR_ELEMENT_IDS = ["toolbarSidebarLeft", "toolbarName", "toolbarNameReadonly", "toolbarSync", "toolbarSidebarRight"] as const;
+const MOBILE_TOP_BAR_ELEMENT_IDS = ["toolbarSidebarLeft", "toolbarHome", "toolbarName", "toolbarNameReadonly", "toolbarSync", "toolbarSidebarRight"] as const;
 
 let topBarElements: HTMLElement[];
 let mergedBreadcrumbSpace: HTMLElement | undefined;

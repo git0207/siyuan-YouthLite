@@ -59,6 +59,7 @@ describe("mobile top bar layout", () => {
         const toolbarNameReadonly = new TestElement();
         const toolbarSync = new TestElement();
         const toolbarSidebarLeft = new TestElement();
+        const toolbarHome = new TestElement();
         const toolbarSidebarRight = new TestElement();
         const elements = new Map<string, TestElement>([
             ["mobileTopBar", topBarElement],
@@ -67,10 +68,12 @@ describe("mobile top bar layout", () => {
             ["toolbarNameReadonly", toolbarNameReadonly],
             ["toolbarSync", toolbarSync],
             ["toolbarSidebarLeft", toolbarSidebarLeft],
+            ["toolbarHome", toolbarHome],
             ["toolbarSidebarRight", toolbarSidebarRight],
         ]);
         editorElement.breadcrumbSpace = breadcrumbSpace;
         topBarElement.appendChild(toolbarSidebarLeft);
+        topBarElement.appendChild(toolbarHome);
         topBarElement.appendChild(toolbarName);
         topBarElement.appendChild(toolbarNameReadonly);
         topBarElement.appendChild(toolbarSync);
@@ -100,25 +103,25 @@ describe("mobile top bar layout", () => {
             updateMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), true);
             assert.equal(breadcrumbSpace.classList.contains("protyle-breadcrumb__space--mobile-title"), true);
-            assert.deepEqual(breadcrumbSpace.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(breadcrumbSpace.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
 
             editorElement.breadcrumbSpace = undefined;
             updateMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), true,
                 "fullscreen mind maps keep title controls in the document breadcrumb");
-            assert.deepEqual(breadcrumbSpace.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(breadcrumbSpace.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
 
             restoreMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), false);
             assert.equal(breadcrumbSpace.classList.contains("protyle-breadcrumb__space--mobile-title"), false);
-            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
 
             const replacementBreadcrumbSpace = new TestElement();
             editorElement.breadcrumbSpace = replacementBreadcrumbSpace;
             updateMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), true);
             assert.equal(replacementBreadcrumbSpace.classList.contains("protyle-breadcrumb__space--mobile-title"), true);
-            assert.deepEqual(replacementBreadcrumbSpace.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(replacementBreadcrumbSpace.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
 
             screen.orientation.type = "portrait-primary";
             screen.width = 800;
@@ -128,14 +131,14 @@ describe("mobile top bar layout", () => {
             updateMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), false);
             assert.equal(replacementBreadcrumbSpace.classList.contains("protyle-breadcrumb__space--mobile-title"), false);
-            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
 
             // 软键盘压缩视口后媒体查询会变成横屏，但屏幕方向和标题栏布局保持竖屏。
             for (const height of [450, 1200, 450]) {
                 browser.innerHeight = height;
                 updateMobileTopBarLayout();
                 assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), false);
-                assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+                assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
             }
 
             screen.orientation.type = "landscape-primary";
@@ -144,7 +147,7 @@ describe("mobile top bar layout", () => {
             editorElement.classList.add("fn__none");
             updateMobileTopBarLayout();
             assert.equal(bodyElement.classList.contains("mobile-topbar--merged"), false);
-            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
+            assert.deepEqual(topBarElement.children, [toolbarSidebarLeft, toolbarHome, toolbarName, toolbarNameReadonly, toolbarSync, toolbarSidebarRight]);
         } finally {
             Object.defineProperty(globalThis, "document", {configurable: true, value: originalDocument});
             Object.defineProperty(globalThis, "window", {configurable: true, value: originalWindow});

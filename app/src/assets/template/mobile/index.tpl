@@ -15,6 +15,9 @@
     <button id="toolbarSidebarLeft" class="toolbar__button fn__none" type="button">
         <svg><use xlink:href="#iconPanelLeft"></use></svg>
     </button>
+    <button id="toolbarHome" class="toolbar__button fn__none" type="button" aria-label="首页">
+        <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>
+    </button>
     <input class="toolbar__title fn__hidden" id="toolbarName" autocomplete="off" enterkeyhint="next" data-prevent-swipe>
     <span class="toolbar__title toolbar__title--readonly fn__hidden fn__none" id="toolbarNameReadonly" data-prevent-swipe></span>
     <button id="toolbarSync" class="toolbar__button toolbar__icon-deactivate fn__none" type="button">

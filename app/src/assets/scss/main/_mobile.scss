@@ -1747,15 +1747,123 @@ body.mobile-topbar--merged {
 
 #empty {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
   box-sizing: border-box;
+  padding-top: calc(var(--mobile-topbar-height) + var(--mobile-top-safe-area));
   padding-bottom: var(--mobile-bottom-bar-offset);
+}
 
-  .b3-list-item {
-    width: 200px;
+.mobile-home {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--b3-theme-on-surface);
+  font-size: 14px;
+
+  &__content {
+    max-width: 680px;
+    margin: auto;
+    padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--mobile-bottom-bar-safe-area)) max(16px, env(safe-area-inset-left));
+  }
+
+  h2, h3 {
+    margin: 0 0 12px;
+    color: var(--b3-theme-on-background);
+  }
+
+  h3 {
+    font-size: 16px;
+    margin-top: 24px;
+  }
+
+  &__grid {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  }
+
+  button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--b3-border-color);
+    background: var(--b3-theme-background);
+    color: var(--b3-theme-on-background);
+    font: inherit;
+    text-align: start;
+
+    &:active {
+      background: var(--b3-theme-primary-lightest);
+    }
+
+    span, small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      margin-top: 5px;
+      color: var(--b3-theme-on-surface);
+    }
+  }
+
+  &__actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(82px, 100%), 1fr));
+    margin-bottom: 16px;
+
+    button {
+      text-align: center;
+      padding: 10px 4px;
+      color: var(--b3-theme-primary);
+      background: var(--b3-theme-primary-lightest);
+      border: 0;
+    }
+
+    svg {
+      display: block;
+      margin: 0 auto 6px;
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+  }
+
+  &__directories button {
+    font-weight: 500;
+
+    svg {
+      width: 16px;
+      height: 16px;
+      float: inline-start;
+      margin: 2px 8px 0 0;
+      fill: var(--b3-theme-primary);
+    }
+
+    small {
+      font-weight: 400;
+    }
+  }
+
+  &__tools button {
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    font-size: 13px;
+  }
+
+  &__recent {
+    margin-bottom: 24px;
+
+    button {
+      display: block;
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--b3-border-color);
+      border-radius: 0;
+    }
   }
 }
 

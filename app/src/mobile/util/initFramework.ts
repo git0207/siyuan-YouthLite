@@ -8,6 +8,8 @@ import {isDisabledFeature, isInMobileApp} from "../../protyle/util/compatibility
 import {fetchPost} from "../../util/fetch";
 import {setInlineStyle} from "../../util/assets";
 import {renderSnippet} from "../../config/util/snippets";
+import {openModel} from "../menu/model";
+import {renderMobileHome} from "./mobileHome";
 import {setEmpty} from "./setEmpty";
 import {finishMobileStartup} from "./startup";
 import {getOpenNotebookCount, parseSiYuanUriInfo, parseUriInfo} from "../../util/pathName";
@@ -311,6 +313,17 @@ export const initFramework = async (app: App, isStart: boolean) => {
     initSidePanelTabs(app, sidebarElement);
     initSidePanelTabs(app, sidebarRightElement);
     initSidebarButtons();
+    document.getElementById("toolbarHome")?.addEventListener("click", () => {
+        if (getCurrentEditor()?.protyle.toolbar.isMultiSelectMode()) {
+            return;
+        }
+        activeBlur();
+        openModel({
+            title: "首页",
+            html: "",
+            bindEvent: (element) => renderMobileHome(app, element, true),
+        });
+    });
     const sidebarRightExitElement = document.getElementById("sidebarRightExit");
     if (isInMobileApp() && sidebarRightExitElement) {
         sidebarRightExitElement.classList.remove("fn__none");
