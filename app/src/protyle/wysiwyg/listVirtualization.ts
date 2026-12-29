@@ -73,7 +73,8 @@ const getElementState = (element: Element): IListVirtualizationNodeState<Element
     id: element.getAttribute("data-node-id") || undefined,
     type: element.hasAttribute("data-node-id") ? element.getAttribute("data-type") : undefined,
     folded: element.getAttribute("fold") === "1",
-    ignoreSubtree: element.classList.contains("protyle-wysiwyg__embed"),
+    ignoreSubtree: element.classList.contains("protyle-wysiwyg__embed") ||
+        element.getAttribute("data-type") === "NodeAttributeView",
     children: element.children,
 });
 
@@ -139,7 +140,10 @@ export class LargeListVirtualizer {
         this.rootElement.appendChild(this.styleElement);
 
         this.observer = new MutationObserver((records) => {
-            if (records.length > 0) {
+            if (records.some((record) => {
+                const target = record.target instanceof Element ? record.target : record.target.parentElement;
+                return !target?.closest('[data-type="NodeAttributeView"] .av__body');
+            })) {
                 // 同一帧内的编辑变更只触发一次完整扫描。
                 this.scheduleRefresh();
             }

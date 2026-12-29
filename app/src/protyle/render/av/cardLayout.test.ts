@@ -82,6 +82,13 @@ test("card HTML preserves both layout baselines and virtual windows", () => {
     }
 });
 
+test("windowed kanban skips first-pass card HTML but retains add and load controls", () => {
+    const f = fixture();
+    const html = f.api.getAVCardHTML("kanban", {cards: [{id: "a"}], cardCount: 10, pageSize: 1}, {}, undefined, true);
+    assert.equal(f.calls.length, 0);
+    assert.ok(html.includes("av__gallery-add") && html.includes("av-load-more"));
+});
+
 test("card state preserves group paging and ignores ghost or locate-only windows", () => {
     for (const type of ["gallery", "kanban"]) {
         const f = fixture();

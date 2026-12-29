@@ -2588,6 +2588,23 @@
     display: flex;
     align-items: flex-start;
 
+    // 桌面端滚动文档时复用整块看板的绘制结果，避免逐帧重绘各列卡片。
+    html[data-frontend="desktop"] &,
+    html[data-frontend="browser-desktop"] & {
+      will-change: transform;
+    }
+
+    &--windowed {
+      .av__gallery {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .av__gallery-item {
+        contain: layout style;
+      }
+    }
+
     .av__gallery {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -3658,4 +3675,8 @@ img.av__cellassetimg {
     padding-left: 16px;
     border-left: 1px solid var(--b3-border-color);
   }
+}
+
+.protyle-content--kanban-windowed {
+  will-change: scroll-position;
 }

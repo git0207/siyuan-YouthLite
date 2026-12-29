@@ -1463,9 +1463,28 @@ export const initListMindmaps = (owner: IProtyle) => {
     };
     document.addEventListener("pointerdown", invalidateFocus, {capture: true, signal: interactions.signal});
     document.addEventListener("keydown", invalidateFocus, {capture: true, signal: interactions.signal});
+    const hasAVMindmapMutation = (record: MutationRecord) => {
+        if (record.type !== "childList") {
+            return false;
+        }
+        const checkNodes = (nodes: NodeList) => {
+            for (let i = 0; i < nodes.length; i++) {
+                const node = nodes[i];
+                if (node instanceof Element && (node.classList.contains("av__gallery-content") ||
+                    node.getElementsByClassName("av__gallery-content").length > 0)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        return checkNodes(record.addedNodes) || checkNodes(record.removedNodes);
+    };
     const observer = new MutationObserver(records => {
         if (records.some(record => {
             const element = record.target instanceof Element ? record.target : record.target.parentElement;
+            if (element?.closest(".av__body") && !element.closest(".av__gallery-content") && !hasAVMindmapMutation(record)) {
+                return false;
+            }
             return !root.contains(element?.closest(".mindmap-view")) && !(record.type === "attributes" &&
                 ["data-mindmap-view-rendered", Constants.ATTRIBUTE_EDITING].includes(record.attributeName));
         })) {

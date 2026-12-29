@@ -568,14 +568,19 @@ export class TableControl {
                     }
                 }
             });
-            if (mutations.some(mutation => mutation.type === "attributes" ?
-                mutation.attributeName === Constants.TABLE_PINNED_COLUMN_ACTIVE ||
-                mutation.attributeName === Constants.CUSTOM_SY_TABLE_HEIGHT ||
-                mutation.attributeName === "custom-pinthead" || mutation.attributeName === "style" &&
-                mutation.target instanceof Element && mutation.target.contains(this.protyle.element) :
-                (mutation.target instanceof Element && !!mutation.target.closest(scrollableTableSelector)) ||
-                [...mutation.addedNodes, ...mutation.removedNodes].some(node => node instanceof Element &&
-                    (node.matches(scrollableTableSelector) || !!node.querySelector(scrollableTableSelector))))) {
+            if (mutations.some(mutation => {
+                if (mutation.target instanceof Element && mutation.target.closest(".av__body")) {
+                    return false;
+                }
+                return mutation.type === "attributes" ?
+                    mutation.attributeName === Constants.TABLE_PINNED_COLUMN_ACTIVE ||
+                    mutation.attributeName === Constants.CUSTOM_SY_TABLE_HEIGHT ||
+                    mutation.attributeName === "custom-pinthead" || mutation.attributeName === "style" &&
+                    mutation.target instanceof Element && mutation.target.contains(this.protyle.element) :
+                    (mutation.target instanceof Element && !!mutation.target.closest(scrollableTableSelector)) ||
+                    [...mutation.addedNodes, ...mutation.removedNodes].some(node => node instanceof Element &&
+                        (node.matches(scrollableTableSelector) || !!node.querySelector(scrollableTableSelector)));
+            })) {
                 render = true;
             }
             if (render) {
@@ -1611,9 +1616,17 @@ export class TableControl {
         if (!this.dimensionDragging) {
             this.clearDimensionFeedback();
             this.rowBoundary = undefined;
-            this.wysiwygElement.querySelectorAll<HTMLElement>(".table__resize").forEach(element => {
-                element.style.display = "none";
-            });
+            if (this.wysiwygElement.getElementsByClassName("table__resize").length > 0) {
+                this.wysiwygElement.querySelectorAll<HTMLElement>(".table__resize").forEach(element => {
+                    element.style.display = "none";
+                });
+            }
+        }
+        if (this.pinnedTableActions.size === 0 && this.pinnedTableResizeTargets.size === 0 &&
+            !this.hoverCell && !this.caretCell && !this.selection &&
+            !this.dimensionDragging && !this.resizeState &&
+            this.wysiwygElement.getElementsByTagName("table").length === 0) {
+            return;
         }
         this.scheduleRender();
     }
@@ -2010,6 +2023,10 @@ export class TableControl {
     }
 
     private renderPinnedTableFrames() {
+        if (this.pinnedTableActions.size === 0 && this.pinnedTableResizeTargets.size === 0 &&
+            this.wysiwygElement.getElementsByTagName("table").length === 0) {
+            return;
+        }
         const actions = new Set<HTMLElement>();
         const resizeTargets = new Set<HTMLElement>();
         this.wysiwygElement.querySelectorAll(scrollableTableSelector).forEach(node => {

@@ -536,7 +536,10 @@ const applyFixedViewportClip = (el: HTMLElement, left = 0, right = 0) => {
         left = Math.max(left, bounds.left - rect.left);
         right = Math.max(right, rect.right - bounds.right);
     });
-    el.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    const nextClip = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    if (el.style.clipPath !== nextClip) {
+        el.style.clipPath = nextClip;
+    }
 };
 
 const stickyScrollElMap = new WeakMap<HTMLElement, HTMLElement>();
@@ -753,9 +756,18 @@ export const stickyRow = (blockElement: HTMLElement, scrollElement: HTMLElement,
             if (!viewsTask.element.classList.contains("av__views--fixed")) {
                 addFixedViews(viewsTask.element, viewsTask.height, viewsTask.width);
             }
-            viewsTask.element.style.left = viewsTask.left + "px";
-            viewsTask.element.style.top = viewsTask.top + "px";
-            viewsTask.element.style.width = viewsTask.width + "px";
+            const nextLeft = viewsTask.left + "px";
+            const nextTop = viewsTask.top + "px";
+            const nextWidth = viewsTask.width + "px";
+            if (viewsTask.element.style.left !== nextLeft) {
+                viewsTask.element.style.left = nextLeft;
+            }
+            if (viewsTask.element.style.top !== nextTop) {
+                viewsTask.element.style.top = nextTop;
+            }
+            if (viewsTask.element.style.width !== nextWidth) {
+                viewsTask.element.style.width = nextWidth;
+            }
             applyFixedViewportClip(viewsTask.element);
         } else {
             removeFixedRow(viewsTask.element, "av__views--fixed", "av__views-placeholder");

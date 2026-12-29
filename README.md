@@ -39,7 +39,7 @@
 | 类别 | 相对原版 v3.9.0 的具体改动 |
 |---|---|
 | **移除官方付费与联网更新** | 移除 Windows 与 Android 端的官方账号、会员订阅、官方云同步、云备份、云图床、收集箱、内置 AI 钱包与官方新版检查/自动下载安装功能；保留本地数据仓库、本地快照与鉴权。 |
-| **启动与资源占用优化** | 主密码强度词典改为按需加载；缩短主窗口进入等待 200ms；默认启用 V8 `--optimize-for-size` 与内核 `GOGC=60`；跳过空队列定时索引任务。 |
+| **启动与资源占用优化** | 主密码强度词典改为按需加载；缩短主窗口进入等待 200ms；默认启用 V8 `--optimize-for-size` 与内核 `GOGC=60`；跳过空队列定时索引任务；桌面端大数据量多维表格看板支持按列滞回虚拟滚动、分帧预取与滚动期合成/监听优化（当前已达正常可用水平，与 FlowUs 的剩余流畅度差距列为后续深度优化项，暂缓推进）。 |
 | **桌面导航与菜单精简** | 首次启动默认开启完整路径面包屑、自动定位文档、复用预览页签与简洁菜单/工具栏方案（可在设置中恢复完整方案）。 |
 | **新增共用云端同步与备份内核** | 在 `kernel/backuprepo/`、`kernel/ledgermerge/`、`kernel/model/youth_*.go`、`kernel/api/youth_cloud_backup.go` 与 `app/src/sync/youth*.ts`、`app/src/config/tabs/youthCloudBackup.ts` 中新增独立阿里云 OSS 加密同步、增量备份、隔离恢复与保留管理模块。 |
 | **新增手机端专属交互层** | 在 `app/src/mobile/util/mobileHome.ts`、`homeDocs.ts`、`app/src/protyle/breadcrumb/mobileParentNav.ts`、`app/src/protyle/header/childFilter.ts` 与 `app/src/protyle/render/av/mobileSummary*.ts` 中实现手机首页、父级导航、子页筛选与多维表格分视图只读摘要。 |

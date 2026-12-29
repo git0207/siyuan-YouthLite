@@ -3,6 +3,7 @@ import {hideElements} from "../ui/hideElements";
 import {isMobile} from "../../util/functions";
 import {stickyRow} from "../render/av/row";
 import {trimAVRowsSync} from "../render/av/virtualScroll";
+import {updateKanbanWindowSync} from "../render/av/kanban/window";
 import {isDocumentBoundaryLoaded} from "../util/documentRange";
 import {getVisibleRootBlockID, isScrolledToBottom} from "./viewport";
 /// #if !MOBILE
@@ -13,11 +14,13 @@ let getIndexTimeout: number;
 const avScrollPending = new WeakSet<HTMLElement>();
 export const scrollEvent = (protyle: IProtyle, element: HTMLElement) => {
     element.addEventListener("scroll", () => {
-        const elementRect = element.getBoundingClientRect();
+        let elementRect: DOMRect;
+        const getElementRect = () => elementRect || (elementRect = element.getBoundingClientRect());
         if (!protyle.toolbar.element.classList.contains("fn__none")) {
+            const rect = getElementRect();
             const initY = protyle.toolbar.element.getAttribute("data-inity").split(Constants.ZWSP);
             const top = parseInt(initY[0]) + (parseInt(initY[1]) - element.scrollTop);
-            if (top < elementRect.top - protyle.toolbar.toolbarHeight || top > elementRect.bottom - protyle.toolbar.toolbarHeight) {
+            if (top < rect.top - protyle.toolbar.toolbarHeight || top > rect.bottom - protyle.toolbar.toolbarHeight) {
                 protyle.toolbar.element.style.display = "none";
             } else {
                 protyle.toolbar.element.style.top = top + "px";
@@ -29,9 +32,7 @@ export const scrollEvent = (protyle: IProtyle, element: HTMLElement) => {
             if (item.dataset.render !== "true") {
                 return;
             }
-            // stickyRow 与 trimAVRows 合并到每块每帧一个 rAF：先 stickyRow（读布局为主），
-            // 再 trimAVRowsSync（增删行）。合并避免两个独立 rAF 跨回调读写交错触发重排；
-            // 先读后写避免 trim 的 DOM 写入让 sticky 的几何读取成为强制重排。
+            // stickyRow、trimAVRows 与看板窗口合并到每块每帧一个 rAF：先读后写避免强制重排。
             if (avScrollPending.has(item)) {
                 return;
             }
@@ -39,7 +40,10 @@ export const scrollEvent = (protyle: IProtyle, element: HTMLElement) => {
             requestAnimationFrame(() => {
                 avScrollPending.delete(item);
                 stickyRow(item, element, "all");
-                trimAVRowsSync(item, elementRect);
+                if (item.getAttribute(Constants.ATTRIBUTE_V_SCROLL) === "true") {
+                    trimAVRowsSync(item, element.getBoundingClientRect());
+                }
+                updateKanbanWindowSync(item);
             });
         });
 
@@ -67,18 +71,19 @@ export const scrollEvent = (protyle: IProtyle, element: HTMLElement) => {
                     protyle.scroll.setCurrentIndex(protyle, protyle.block.blockCount, true);
                     return;
                 }
-                const visibleBlockID = getVisibleRootBlockID(
-                    Array.from(protyle.wysiwyg.element.children).map((item) => {
-                        const rect = item.getBoundingClientRect();
-                        return {
-                            id: item.getAttribute("data-node-id"),
-                            top: rect.top,
-                            bottom: rect.bottom,
-                        };
-                    }),
-                    elementRect.top + 10,
-                    elementRect.bottom,
-                );
+                    const rect = element.getBoundingClientRect();
+                    const visibleBlockID = getVisibleRootBlockID(
+                        Array.from(protyle.wysiwyg.element.children).map((item) => {
+                            const itemRect = item.getBoundingClientRect();
+                            return {
+                                id: item.getAttribute("data-node-id"),
+                                top: itemRect.top,
+                                bottom: itemRect.bottom,
+                            };
+                        }),
+                        rect.top + 10,
+                        rect.bottom,
+                    );
                 if (visibleBlockID) {
                     protyle.scroll.updateIndex(protyle, visibleBlockID);
                 }

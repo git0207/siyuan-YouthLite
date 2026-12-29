@@ -112,7 +112,11 @@ export class LargeTableVirtualizer {
             this.scan = true;
             this.schedule();
         }, {signal});
-        root.addEventListener("scroll", () => this.schedule(), {capture: true, passive: true, signal});
+        root.addEventListener("scroll", () => {
+            if (this.states.size > 0 || this.scan || this.editor.getElementsByTagName("table").length > 0) {
+                this.schedule();
+            }
+        }, {capture: true, passive: true, signal});
         // 内联输入由单元格编辑器处理，块级操作仍在事件分发前恢复全部行。
         ["pointerdown", "keydown", "beforeinput", "copy", "cut", "paste", "dragstart", "contextmenu"].forEach(type => {
             window.addEventListener(type, event => {
@@ -210,6 +214,9 @@ export class LargeTableVirtualizer {
         // 内嵌编辑器的浮动控件随滚动更新样式，不属于表格正文变化。
         records = records.filter(record => {
             const element = record.target instanceof Element ? record.target : record.target.parentElement;
+            if (element?.closest(".av__body")) {
+                return false;
+            }
             const host = element?.closest(".table__cell-editor.table__cell--inline");
             return !host || element === host || host.contains(element.closest(".protyle-wysiwyg"));
         });
@@ -359,6 +366,10 @@ export class LargeTableVirtualizer {
 
     private refresh() {
         this.onMutations(this.observer.takeRecords());
+        if (this.states.size === 0 && this.editor.getElementsByTagName("table").length === 0) {
+            this.scan = false;
+            return;
+        }
         const selection = getSelection();
         if (this.interacting && !this.dragTable) {
             return;

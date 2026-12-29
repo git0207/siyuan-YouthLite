@@ -12,10 +12,11 @@ import {bindAvSearch} from "./search";
 import {updateSearch} from "./render";
 import {finishAVLocate} from "./locate";
 
-export const getAVCardHTML = (type: "gallery" | "kanban", data: IAVGallery | IAVKanban, e: HTMLElement, virtualData: IAVVirtualData) => {
+export const getAVCardHTML = (type: "gallery" | "kanban", data: IAVGallery | IAVKanban, e: HTMLElement,
+                              virtualData: IAVVirtualData, deferCards = false) => {
     let galleryHTML = "";
     // 两种卡片布局共用行生成、虚拟窗口和加载更多控件。
-    data.cards.find((item: IAVGalleryItem, rowIndex: number) => {
+    (deferCards ? [] : data.cards).find((item: IAVGalleryItem, rowIndex: number) => {
         if (virtualData && typeof virtualData.renderedEnd === "number") {
             if (rowIndex === 0) {
                 e.setAttribute(Constants.ATTRIBUTE_V_SCROLL, "true");

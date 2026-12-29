@@ -26,6 +26,7 @@ import {
     prepareAVLocate
 } from "../locate";
 import {getCardStyle} from "../gallery/style";
+import {initKanbanWindow, useKanbanWindow} from "./window";
 import {getAVBackgroundColor, getAVColorStyle} from "../color";
 
 const getKanbanTitleHTML = (group: IAVView, counter: number, draggable: boolean) => {
@@ -153,6 +154,11 @@ export const renderKanban = async (options: {
         return;
     }
     const view = data.view as IAVKanban;
+    const windowed = !created && !snapshot && !data.target && !options.blockElement.classList?.contains("av--backlink") &&
+        useKanbanWindow(view);
+    if (windowed) {
+        options.blockElement.removeAttribute(Constants.ATTRIBUTE_V_SCROLL);
+    }
     const groupKey = view.fields.find(item => item.id === view.group?.field);
     const groupOptions = groupKey?.options || [];
     const queryEmbedElement = hasClosestByAttribute(options.blockElement, "data-type", "NodeBlockQueryEmbed");
@@ -178,7 +184,7 @@ export const renderKanban = async (options: {
             }
             bodyHTML += `<div class="av__kanban-group${group.cardSize === 0 ? " av__kanban-group--small" : (group.cardSize === 2 ? " av__kanban-group--big" : "")}" data-group-id="${group.id}" data-previous-group-id="${view.groups[groupIndex - 1]?.id || ""}" data-group-config="${groupConfig}"${selectBg}>
     ${getKanbanTitleHTML(group, group.cardCount, groupDraggable)}
-    <div data-group-id="${escapeAttr(group.id)}" data-page-size="${group.pageSize}" data-dtype="${escapeAttr(group.groupKey.type)}" data-content="${escapeHtmlTextAndAttr(group.groupValue.text?.content || "")}"${virtualData[group.id]?.locate ? ' data-av-locate-window="true"' : ""} class="av__body">${getAVCardHTML("kanban", group, options.blockElement, virtualData[group.id])}</div>
+    <div data-group-id="${escapeAttr(group.id)}" data-page-size="${group.pageSize}" data-dtype="${escapeAttr(group.groupKey.type)}" data-content="${escapeHtmlTextAndAttr(group.groupValue.text?.content || "")}"${virtualData[group.id]?.locate ? ' data-av-locate-window="true"' : ""} class="av__body">${getAVCardHTML("kanban", group, options.blockElement, windowed ? undefined : virtualData[group.id], windowed)}</div>
 </div>`;
         }
     });
@@ -201,6 +207,7 @@ export const renderKanban = async (options: {
             kanbanElement.classList.remove("av__kanban--bg");
         }
     }
+    initKanbanWindow(options.blockElement, view, options.protyle.contentElement, resetData, windowed);
     afterRenderCards({
         resetData,
         renderAll: options.renderAll,
