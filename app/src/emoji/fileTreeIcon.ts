@@ -2,13 +2,14 @@ import {Constants} from "../constants";
 import {escapeAttr} from "../util/escape";
 import {unicode2Emoji} from "./iconValue";
 
-export type TFileTreeDefaultIcon = "notebook" | "folder" | "file" | "lock";
+export type TFileTreeDefaultIcon = "notebook" | "folder" | "file" | "lock" | "database";
 
 const FILE_TREE_SVG_ICONS: Record<TFileTreeDefaultIcon, string> = {
     notebook: "iconNotebook",
     folder: "iconFileText",
     file: "iconFile",
     lock: "iconLock",
+    database: "iconTablePage",
 };
 
 const getDefaultEmoji = (defaultIcon: TFileTreeDefaultIcon) => {
@@ -23,7 +24,7 @@ const getDefaultEmoji = (defaultIcon: TFileTreeDefaultIcon) => {
 };
 
 const isDefaultIcon = (value: string | undefined): value is TFileTreeDefaultIcon =>
-    value === "notebook" || value === "folder" || value === "file" || value === "lock";
+    value === "notebook" || value === "folder" || value === "file" || value === "lock" || value === "database";
 
 const getDirectIconElement = (liElement: HTMLElement) => Array.from(liElement.children).find((item) =>
     item.classList.contains("b3-list-item__icon") || item.classList.contains("b3-list-item__graphic")) as HTMLElement | undefined;
@@ -38,7 +39,7 @@ export const getFileTreeIconHTML = (icon: string, defaultIcon: TFileTreeDefaultI
         return unicode2Emoji(icon, className, needSpan);
     }
 
-    if (!useSVGDefaultIcon) {
+    if (!useSVGDefaultIcon && defaultIcon !== "database") {
         return unicode2Emoji(getDefaultEmoji(defaultIcon), className, needSpan);
     }
 
@@ -61,6 +62,9 @@ const resolveDefaultIcon = (liElement: HTMLElement): TFileTreeDefaultIcon => {
     }
     if (liElement.dataset.defaultIcon === "lock") {
         return "lock";
+    }
+    if (liElement.dataset.defaultIcon === "database") {
+        return "database";
     }
     const toggleElement = Array.from(liElement.children).find((item) =>
         item.classList.contains("b3-list-item__toggle"));

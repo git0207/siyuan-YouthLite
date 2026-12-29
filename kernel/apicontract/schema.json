@@ -30484,6 +30484,9 @@
         "id": {
           "type": "string"
         },
+        "isDatabase": {
+          "type": "boolean"
+        },
         "memo": {
           "type": "string"
         },
@@ -47997,6 +48000,9 @@
         },
         "id": {
           "type": "string"
+        },
+        "isDatabase": {
+          "type": "boolean"
         },
         "memo": {
           "type": "string"

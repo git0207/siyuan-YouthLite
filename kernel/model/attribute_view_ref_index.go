@@ -32,6 +32,7 @@ func queueAttributeViewRefIndex(avID, avBoxID string) {
 	}
 	// 普通字段同样影响反链数据库筛选，通过载体索引提交通知现有面板刷新。
 	queueAttributeViewRefCarrierIndex(avID, avBoxID, definitions)
+	onDocTreeAttributeViewSaved(avID, avBoxID)
 }
 
 // queueExternalAttributeViewRefIndex 用于同步、历史和快照直接替换 AV 文件后的引用重建。
@@ -46,6 +47,7 @@ func queueExternalAttributeViewRefIndex(avID, avBoxID string) {
 		newDefIDs = attributeViewRichTextRefDefIDs(attrView)
 	}
 	queueAttributeViewRefCarrierIndex(avID, avBoxID, newDefIDs)
+	onDocTreeAttributeViewSaved(avID, avBoxID)
 }
 
 func queueAttributeViewRefCarrierIndex(avID, avBoxID string, newDefIDs []string) {

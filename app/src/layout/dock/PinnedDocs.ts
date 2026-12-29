@@ -247,7 +247,8 @@ export class PinnedDocs {
             file: {id: doc.id, name: doc.name, path: doc.path, icon: doc.icon, subFileCount: doc.subFileCount,
                 childrenSortMode: doc.childrenSortMode, count: 0, name1: doc.name1 || "", alias: doc.alias || "",
                 memo: doc.memo || "", bookmark: doc.bookmark || "", hSize: doc.hSize || "",
-                hMtime: doc.hMtime || "", hCtime: doc.hCtime || "", specTooNew: doc.specTooNew},
+                hMtime: doc.hMtime || "", hCtime: doc.hCtime || "", specTooNew: doc.specTooNew,
+                isDatabase: doc.isDatabase},
         })));
         this.element.classList.toggle("fn__none", response.data.length === 0);
         if (!this.restored) {

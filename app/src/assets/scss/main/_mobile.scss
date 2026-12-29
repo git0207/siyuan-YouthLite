@@ -747,48 +747,6 @@ body.mobile-topbar--merged {
   max-height: var(--mobile-video-max-height, 90vh);
 }
 
-.protyle-children {
-  margin: 8px 16px 4px;
-
-  &__filter {
-    margin-bottom: 6px;
-  }
-
-  &__filter-input {
-    width: 100%;
-    height: 34px;
-    font-size: 14px;
-    box-sizing: border-box;
-  }
-
-  &__empty {
-    padding: 8px 4px;
-    font-size: 13px;
-    color: var(--b3-theme-on-surface-light);
-    text-align: center;
-  }
-
-  &__line {
-    gap: 4px;
-  }
-
-  &__handle {
-    position: static;
-    right: auto;
-    order: 1;
-    flex: none;
-    opacity: .68;
-    width: 32px;
-    height: 32px;
-  }
-
-  .b3-list-item {
-    flex: 1;
-    min-width: 0;
-    min-height: 2.4em;
-  }
-}
-
 .av--mobile-summary {
   max-width: 100%;
   overflow: hidden;

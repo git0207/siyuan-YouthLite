@@ -73,13 +73,6 @@ export const deleteFile = async (notebookId: string, pathString: string) => {
     if (hasRef === undefined) {
         return;
     }
-    if (window.siyuan.config.fileTree.removeDocWithoutConfirm && !hasRef) {
-        fetchPost("/api/filetree/removeDoc", {
-            notebook: notebookId,
-            path: pathString
-        }, afterDocRemoval([pathString]));
-        return;
-    }
     const docInfoParam: BlockQueryRequestInput = {
         id: getDisplayName(pathString, true, true)
     };
@@ -88,6 +81,13 @@ export const deleteFile = async (notebookId: string, pathString: string) => {
     }
     const response = await fetchSyncPost("/api/block/getDocInfo", docInfoParam);
     if (response.code !== 0) {
+        return;
+    }
+    if (window.siyuan.config.fileTree.removeDocWithoutConfirm && !hasRef && !(response.data.subFileCount > 0)) {
+        fetchPost("/api/filetree/removeDoc", {
+            notebook: notebookId,
+            path: pathString
+        }, afterDocRemoval([pathString]));
         return;
     }
     const fileName = escapeHtml(response.data.name);
@@ -149,8 +149,36 @@ export const deleteFiles = (liElements: Element[]) => deleteDocTreeItems(liEleme
     return item ? [item] : [];
 }));
 
+const getDatabaseSubFileWarnings = async (items: readonly {
+    id: string, notebookId: string, path: string, kind: string, name: string, file?: {isDatabase?: boolean},
+}[]) => {
+    const databaseDocs = items.filter(item => item.kind === "document" && item.file?.isDatabase);
+    if (!databaseDocs.length) {
+        return "";
+    }
+    const warnings: string[] = [];
+    await Promise.all(databaseDocs.map(async (item) => {
+        const docInfoParam: BlockQueryRequestInput = {
+            id: getDisplayName(item.path, true, true),
+        };
+        if (isEncryptedBox(item.notebookId)) {
+            docInfoParam.notebook = item.notebookId;
+        }
+        const response = await fetchSyncPost("/api/block/getDocInfo", docInfoParam);
+        if (response.code === 0 && response.data.subFileCount > 0) {
+            warnings.push(window.siyuan.languages.andSubFile
+                .replace("${x}", escapeHtml(response.data.name || item.name))
+                .replace("${y}", String(response.data.subFileCount)));
+        }
+    }));
+    if (!warnings.length) {
+        return "";
+    }
+    return `<div class="fn__hr"></div><div class="ft__smaller">${warnings.join("<br>")}</div>`;
+};
+
 export const deleteDocTreeItems = async (selected: readonly {
-    id: string, notebookId: string, path: string, kind: string, name: string,
+    id: string, notebookId: string, path: string, kind: string, name: string, file?: {isDatabase?: boolean},
 }[]) => {
     const items = getDocTreeDeleteItems(selected);
     if (items.some(item => item.kind === "document" && item.id === item.notebookId)) {
@@ -228,6 +256,7 @@ export const deleteDocTreeItems = async (selected: readonly {
                 return escapeHtml(getDisplayName(item.path, true, true));
             }).filter(Boolean).join(", ");
             let tip = `${window.siyuan.languages.confirmDeleteTip.replace("${x}", itemNames)}
+${await getDatabaseSubFileWarnings(items)}
 <div class="fn__hr"></div>
 <div class="ft__smaller ft__on-surface">${window.siyuan.languages.rollbackTip.replace("${x}", String(window.siyuan.config.editor.historyRetentionDays))}</div>`;
             if (refResults.some((result) => result)) {
@@ -254,6 +283,7 @@ export const deleteDocTreeItems = async (selected: readonly {
             return;
         }
         let tip = `${window.siyuan.languages.confirmRemoveAll.replace("${count}", String(paths.length))}
+${await getDatabaseSubFileWarnings(items)}
 <div class="fn__hr"></div>
 <div class="ft__smaller ft__on-surface">${window.siyuan.languages.rollbackTip.replace("${x}", String(window.siyuan.config.editor.historyRetentionDays))}</div>`;
         if (hasRef) {

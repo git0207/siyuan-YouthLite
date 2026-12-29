@@ -67,6 +67,7 @@ describe("file tree icon", () => {
         assert.match(getFileTreeIconHTML("", "folder", "", false, true), /#iconFileText/);
         assert.match(getFileTreeIconHTML("", "file", "", false, true), /#iconFile/);
         assert.match(getFileTreeIconHTML("", "lock", "", false, true), /#iconLock/);
+        assert.match(getFileTreeIconHTML("", "database", "", false, true), /#iconTablePage/);
         assert.equal(getFileTreeIconHTML("", "notebook", "b3-menu__icon", true, true),
             '<svg class="b3-menu__icon"><use xlink:href="#iconNotebook"></use></svg>');
         assert.equal(getDocumentIconHTML("", "mobile-tabs__item-icon", true),
@@ -78,6 +79,7 @@ describe("file tree icon", () => {
         assert.equal(getFileTreeIconHTML("", "folder", "", false, false), "📑");
         assert.equal(getFileTreeIconHTML("", "file", "", false, false), "📄");
         assert.equal(getFileTreeIconHTML("", "lock", "", false, false), "🔒️");
+        assert.match(getFileTreeIconHTML("", "database", "", false, false), /#iconTablePage/);
         assert.equal(getDocumentIconHTML("", "mobile-tabs__item-icon", false),
             '<span class="mobile-tabs__item-icon">📄</span>');
     });
@@ -90,6 +92,8 @@ describe("file tree icon", () => {
         assert.equal(getFileTreeDefaultIconAttr("", "folder"), ' data-default-icon="folder"');
         assert.equal(getFileTreeDefaultIconAttr("", "notebook", true), "");
         assert.equal(getFileTreeDefaultIconAttr("", "lock"), ' data-default-icon="lock"');
+        assert.equal(getFileTreeDefaultIconAttr("", "database"), ' data-default-icon="database"');
+        assert.equal(getFileTreeDefaultIconAttr("1f4c4", "database"), "");
     });
 
     it("updates only marked default icons when document state or the setting changes", () => {

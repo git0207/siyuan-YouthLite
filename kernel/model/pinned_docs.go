@@ -37,6 +37,7 @@ type PinnedDoc struct {
 	SubFileCount                   int
 	Unavailable                    bool
 	SpecTooNew                     bool
+	IsDatabase                     bool
 	ChildrenSortMode               *int
 }
 
@@ -154,7 +155,17 @@ func GetPinnedDocs() (ret []PinnedDoc, err error) {
 		if ref.ID == boxID {
 			doc.SubFileCount = BoxDocSubFileCount(boxID)
 		} else {
-			doc.SubFileCount, err = visibleDocCount(boxID, strings.TrimSuffix(bt.Path, ".sy"), box.docIAL, nil)
+			var include func(string) bool
+			if !specTooNew {
+				isDB, rows, _ := docTreeDatabaseState(boxID, bt.Path)
+				doc.IsDatabase = isDB
+				if len(rows) > 0 {
+					include = func(p string) bool {
+						return !rows[util.GetTreeID(p)]
+					}
+				}
+			}
+			doc.SubFileCount, err = visibleDocCount(boxID, strings.TrimSuffix(bt.Path, ".sy"), box.docIAL, include)
 			if err != nil {
 				return nil, err
 			}

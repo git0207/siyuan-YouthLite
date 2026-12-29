@@ -48,17 +48,6 @@ export const pageOrderPaths = (files: {id: string, path: string}[], order: Itera
     return sorted.some((path, i) => path !== files[i].path) ? sorted : [];
 };
 
-export const childSelection = (files: Child[], previous: Set<string>, start: number, end: number, toggle: boolean) => {
-    const result = toggle ? new Set(previous) : new Set<string>();
-    for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
-        const file = files[i];
-        if (!file || file.specTooNew) continue;
-        if (result.has(file.id)) result.delete(file.id);
-        else result.add(file.id);
-    }
-    return result;
-};
-
 export const childDeletePaths = (parent: string, files: (Child & {path: string})[], selection?: ReadonlySet<string>) => {
     if (!parent?.endsWith(".sy")) return [];
     const paths = [];
@@ -91,7 +80,7 @@ export const affectsChildDocs = (parentID: string, children: Set<string>, {cmd, 
     }
 };
 
-type ChildRange = Pick<IDocTreeRange, "total" | "revision" | "stale"> & {files: Pick<IFile, "id" | "name" | "titleEmpty" | "specTooNew">[]};
+type ChildRange = Pick<IDocTreeRange, "total" | "revision" | "stale"> & {files: Pick<IFile, "id" | "name" | "titleEmpty" | "specTooNew" | "isDatabase">[]};
 
 export const listChildDocs = async (read: (offset: number, revision?: string) => Promise<ChildRange>, current: () => boolean) => {
     // 目录在分段读取时发生变化，需要从头读取，避免拼接不同版本的列表。

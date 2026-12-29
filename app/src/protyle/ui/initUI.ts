@@ -433,10 +433,6 @@ export const setPadding = (protyle: IProtyle) => {
             const top = flashcardInlineEditor ? "var(--card-inline-padding-top)" : "16px";
             protyle.title.element.style.margin = `${top} ${paddingRight}px 0 ${paddingLeft}px`;
         }
-        if (protyle.title.childList) {
-            protyle.title.childList.style.marginLeft = protyle.title.element.style.marginLeft;
-            protyle.title.childList.style.marginRight = protyle.title.element.style.marginRight;
-        }
     }
     if (protyle.databaseAttributePanel) {
         if (responsivePadding) {

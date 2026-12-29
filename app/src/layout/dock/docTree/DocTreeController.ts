@@ -763,7 +763,8 @@ export class DocTreeController {
                     ancestors.push(parent);
                     parent = child;
                 }
-                if (parent.id !== id) { return; }
+                const targetID = located.steps.length > 0 ? located.steps[located.steps.length - 1].id : id;
+                if (parent.id !== id && parent.id !== targetID) { return; }
             }
             if (!isCurrent()) { return retry(); }
             if (!this.model.roots.some(item => item.occurrenceKey === root.occurrenceKey && !item.unavailable)) { return; }

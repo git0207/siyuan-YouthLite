@@ -5,13 +5,35 @@ import {getYouthOSSSyncBridge} from "./youthOSSAuto";
 const key = "youthDailyBackup";
 const minute = 60000;
 const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-type Settings = {enabled: boolean; time: string; wifiOnly: boolean};
-let plan = {enabled: false, time: "21:00", wifiOnly: true, since: 0, failures: 0, retryAt: 0, retryRepo: ""};
+
+export const AUTO_BACKUP_INTERVAL_OPTIONS = [
+    {days: 1, label: "每天"},
+    {days: 2, label: "每 2 天"},
+    {days: 3, label: "每 3 天"},
+    {days: 4, label: "每 4 天"},
+    {days: 5, label: "每 5 天"},
+    {days: 6, label: "每 6 天"},
+    {days: 7, label: "每周"},
+] as const;
+
+export const normalizeBackupInterval = (days: unknown) => {
+    const n = Number(days);
+    return Number.isInteger(n) && n >= 1 && n <= 7 ? n : 1;
+};
+
+export const formatBackupInterval = (days: number) => {
+    const normalized = normalizeBackupInterval(days);
+    return AUTO_BACKUP_INTERVAL_OPTIONS.find(item => item.days === normalized)?.label || "每天";
+};
+
+type Settings = {enabled: boolean; time: string; intervalDays: number; wifiOnly: boolean};
+let plan = {enabled: false, time: "21:00", intervalDays: 1, wifiOnly: true, since: 0, failures: 0, retryAt: 0, retryRepo: ""};
 let bridge: CloudBackupBridge;
 let timer: number;
 let checking = false;
 let activeRepo = "";
 let completedDue = 0;
+let completedUntil = 0;
 let configuring = false;
 let message = "";
 let revision = 0;
@@ -41,6 +63,7 @@ export const pauseDailyBackupForConfig = (paused: boolean) => {
     configuring = paused;
     if (!paused) {
         completedDue = 0;
+        completedUntil = 0;
         wake();
     }
 };
@@ -49,13 +72,21 @@ export const setDailyBackup = (settings: Partial<Settings>) => {
     if (settings.time !== undefined && !validTime.test(settings.time)) {
         return;
     }
-    if (settings.enabled !== undefined || settings.time !== undefined) {
+    if (settings.intervalDays !== undefined) {
+        const n = Number(settings.intervalDays);
+        if (!Number.isInteger(n) || n < 1 || n > 7) {
+            return;
+        }
+        settings = {...settings, intervalDays: n};
+    }
+    if (settings.enabled !== undefined || settings.time !== undefined || settings.intervalDays !== undefined) {
         const today = new Date(Date.now());
         plan.since = today.setHours(0, 0, 0, 0);
         clearRetry();
     }
     plan = {...plan, ...settings};
     completedDue = 0;
+    completedUntil = 0;
     if (!plan.enabled) {
         activeRepo = "";
     }
@@ -75,6 +106,14 @@ const latestDue = (now: number) => {
     return due.getTime();
 };
 
+const nextIntervalDue = (lastCheckedAt: number, intervalDays: number) => {
+    const [hour, minuteOfHour] = plan.time.split(":").map(Number);
+    const next = new Date(lastCheckedAt);
+    next.setHours(hour, minuteOfHour, 0, 0);
+    next.setDate(next.getDate() + intervalDays);
+    return next.getTime();
+};
+
 const clock = (time: number) => new Date(time).toLocaleString("zh-CN", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"});
 
 export const checkDailyBackup = async () => {
@@ -91,12 +130,13 @@ export const checkDailyBackup = async () => {
         }
         const now = Date.now();
         const due = latestDue(now);
+        const intervalDays = normalizeBackupInterval(plan.intervalDays);
         delay = minute - now % minute;
-        if (completedDue === due && !activeRepo) {
+        if (!activeRepo && ((intervalDays <= 1 && completedDue === due) || (intervalDays > 1 && now < completedUntil))) {
             return;
         }
         if (due < plan.since && !activeRepo) {
-            message = "等待今天的备份时间。";
+            message = "等待本次计划备份时间。";
             return;
         }
         if (!plan.retryRepo && plan.retryAt > now) {
@@ -124,8 +164,17 @@ export const checkDailyBackup = async () => {
         if (finished) {
             revision++;
         }
-        if (st.lastCheckedAt && st.lastCheckedAt >= due && !st.hasPending) {
-            completedDue = due;
+        const cycleDone = Boolean(st.lastCheckedAt && !st.hasPending && (
+            intervalDays <= 1 ? st.lastCheckedAt >= due : now < nextIntervalDue(st.lastCheckedAt, intervalDays)
+        ));
+        if (cycleDone) {
+            if (intervalDays <= 1) {
+                completedDue = due;
+                completedUntil = 0;
+            } else {
+                completedDue = 0;
+                completedUntil = nextIntervalDue(st.lastCheckedAt, intervalDays);
+            }
             if (plan.failures) {
                 clearRetry();
                 persist();
@@ -154,12 +203,12 @@ export const checkDailyBackup = async () => {
         if (current !== plan || configuring || (bridge.isAndroid && document.visibilityState !== "visible")) {
             return;
         }
-        const result = await bridge.start("每日自动加密备份");
+        const result = await bridge.start("自动加密备份");
         if (!result.ok) {
             throw new Error(result.error || "启动备份失败");
         }
         activeRepo = repo;
-        message = "正在执行每日自动备份。";
+        message = "正在执行自动加密备份。";
         revision++;
         delay = 3000;
     } catch (error) {
@@ -187,7 +236,7 @@ export const startYouthDailyBackup = (client: CloudBackupBridge) => {
     bridge = client;
     const saved = window.siyuan.storage?.[key];
     if (saved && validTime.test(saved.time)) {
-        plan = {...plan, ...saved};
+        plan = {...plan, ...saved, intervalDays: normalizeBackupInterval(saved.intervalDays)};
     }
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {

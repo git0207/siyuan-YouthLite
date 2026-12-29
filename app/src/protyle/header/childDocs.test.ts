@@ -1,6 +1,6 @@
 import {strict as assert} from "node:assert";
 import {it} from "node:test";
-import {affectsChildDocs, childDeletePaths, childSelection, listChildDocs, pageDeletionIDs, pageOrderMoves, pageOrderPaths, standaloneChildID} from "./childDocs";
+import {affectsChildDocs, childDeletePaths, listChildDocs, pageDeletionIDs, pageOrderMoves, pageOrderPaths, standaloneChildID} from "./childDocs";
 
 it("replays tree order into the original page slots without moving intervening text", () => {
     const slots = [
@@ -41,14 +41,6 @@ it("only recognizes a standalone dynamic reference to a direct child, including 
     assert.equal(standaloneChildID(children, {...ref, id: "sibling"}, "1111", "1111"), undefined);
     assert.equal(standaloneChildID(children, {...ref, subtype: "s"}, "1111", "1111"), undefined);
     assert.equal(standaloneChildID(children, {...ref, type: "a"}, "1111", "1111"), undefined);
-});
-
-it("selects ranges in either direction, skips disabled rows and toggles independent items", () => {
-    const rows = [{id: "a"}, {id: "b", specTooNew: true}, {id: "c"}, {id: "d"}];
-    const selected = childSelection(rows, new Set(), 3, 0, false);
-    assert.deepEqual([...selected], ["a", "c", "d"]);
-    assert.deepEqual([...childSelection(rows, selected, 2, 2, true)], ["a", "d"]);
-    assert.deepEqual([...childSelection(rows, selected, 0, 2, false)], ["a", "c"]);
 });
 
 it("only deletes direct children of the requested parent, never the parent or siblings", () => {

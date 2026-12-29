@@ -42,6 +42,7 @@ var avDataVersions = map[string]uint64{}
 var avSearchDataCache = map[string]*avSearchDataEntry{}
 var avSearchDataCacheLock sync.RWMutex
 var avCacheGeneration atomic.Uint64
+var avDataMutationVersion atomic.Uint64
 
 func avCacheKey(avID, boxID string) string {
 	return boxID + "\x00" + avID
@@ -178,6 +179,7 @@ func setAVDataFromReadInBox(avID, boxID string, raw []byte, expected *uint64) (v
 	}
 	key := avCacheKey(avID, boxID)
 	version = invalidateAVSearchDataByKeyLocked(key)
+	avDataMutationVersion.Add(1)
 	replaceAVCacheLocked(avID, key, &avCacheEntry{raw: raw, version: version}, int64(len(raw)))
 	return
 }
@@ -187,6 +189,7 @@ func RemoveAVDataInBox(avID, boxID string) {
 	defer avSearchDataCacheLock.Unlock()
 	key := avCacheKey(avID, boxID)
 	invalidateAVSearchDataByKeyLocked(key)
+	avDataMutationVersion.Add(1)
 	if keys := avCacheKeys[avID]; keys != nil {
 		avCache.Del(keys[key])
 		delete(keys, key)
@@ -206,6 +209,7 @@ func RemoveAVData(avID string) {
 		invalidateAVSearchDataByKeyLocked(key)
 	}
 	invalidateAVSearchDataByKeyLocked(avCacheKey(avID, ""))
+	avDataMutationVersion.Add(1)
 }
 
 func ClearAVCache() {
@@ -213,6 +217,7 @@ func ClearAVCache() {
 	defer avSearchDataCacheLock.Unlock()
 	avDataVersion++
 	avCacheGeneration.Add(1)
+	avDataMutationVersion.Add(1)
 	templatehttp.ClearTemplateResults()
 	clearAVOrderedIDs("")
 	avCacheKeys = map[string]map[string]uint64{}
@@ -223,6 +228,11 @@ func ClearAVCache() {
 
 func GetAVCacheGeneration() uint64 {
 	return avCacheGeneration.Load()
+}
+
+// GetAVDataMutationVersion 在任意属性视图写入、删除或缓存清理时递增，用于文档树数据库绑定缓存失效。
+func GetAVDataMutationVersion() uint64 {
+	return avDataMutationVersion.Load()
 }
 
 func GetAVSearchDataInBox[T any](avID, boxID string) (ret T, ok bool) {

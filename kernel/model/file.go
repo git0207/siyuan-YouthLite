@@ -49,6 +49,7 @@ type File struct {
 	TitleFormat      string `json:"titleFormat,omitempty"`
 	TitleRevision    string `json:"titleRevision,omitempty"`
 	SpecTooNew       bool   `json:"specTooNew,omitempty"` // 源版本高于当前版本，标题等属性仅来自占位读取
+	IsDatabase       bool   `json:"isDatabase,omitempty"` // 独立多维表页面标记，用于文档树展示独立图标并隐藏绑定记录子文档
 	Icon             string `json:"icon"`
 	Name1            string `json:"name1"` // 命名，即 ial["name"]
 	Alias            string `json:"alias"`

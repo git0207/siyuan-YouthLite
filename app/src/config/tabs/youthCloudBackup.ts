@@ -4,7 +4,13 @@ import {ipcRenderer} from "electron";
 import {Constants} from "../../constants";
 /// #endif
 import {fetchSyncPost} from "../../util/fetch";
-import {getDailyBackup, pauseDailyBackupForConfig, setDailyBackup} from "../../sync/youthDailyBackup";
+import {
+    AUTO_BACKUP_INTERVAL_OPTIONS,
+    formatBackupInterval,
+    getDailyBackup,
+    pauseDailyBackupForConfig,
+    setDailyBackup,
+} from "../../sync/youthDailyBackup";
 import {showMessage} from "../../dialog/message";
 import {confirmDialog} from "../../dialog/confirmDialog";
 import {escapeHtml} from "../../util/escape";
@@ -507,22 +513,25 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     const bridge = createCloudBackupBridge();
 
     const dailyToggle = block.querySelector<HTMLInputElement>("#youthDailyEnabled");
+    const dailyInterval = block.querySelector<HTMLSelectElement>("#youthDailyInterval");
     const dailyTime = block.querySelector<HTMLInputElement>("#youthDailyTime");
     const dailyWifi = block.querySelector<HTMLInputElement>("#youthDailyWifi");
     const dailyStatus = block.querySelector<HTMLElement>("#youthDailyStatus");
-    if (!dailyToggle || !dailyTime || !dailyWifi || !dailyStatus) {
+    if (!dailyToggle || !dailyInterval || !dailyTime || !dailyWifi || !dailyStatus) {
         return;
     }
     dailyWifi.parentElement.classList.toggle("fn__none", !bridge.isAndroid);
+    dailyInterval.value = String(getDailyBackup().intervalDays);
     dailyTime.value = getDailyBackup().time;
     const renderDaily = () => {
         const daily = getDailyBackup();
         dailyToggle.checked = daily.enabled;
         dailyToggle.disabled = !daily.enabled && (!latestState?.vaultUnlocked || latestState.lanIsolated);
+        dailyInterval.value = String(daily.intervalDays);
         dailyWifi.checked = daily.wifiOnly;
         dailyWifi.disabled = !daily.enabled;
         const hint = bridge.isAndroid ? "在手机前台执行，错过后下次打开补做。" : "在应用运行时执行，错过后下次启动补做。";
-        const text = daily.enabled ? `每天 ${daily.time}（本机时间）。${hint}${daily.message}` : "已关闭。手动备份和双向同步不受影响。";
+        const text = daily.enabled ? `${formatBackupInterval(daily.intervalDays)} ${daily.time}（本机时间）。${hint}${daily.message}` : "已关闭。手动备份和双向同步不受影响。";
         if (dailyStatus.textContent !== text) {
             dailyStatus.textContent = text;
         }
@@ -531,6 +540,11 @@ const mountYouthCloudBackup = (root: HTMLElement) => {
     let dailyRevision = renderDaily();
     dailyToggle.addEventListener("change", () => {
         setDailyBackup({enabled: dailyToggle.checked});
+        renderDaily();
+    });
+    dailyInterval.addEventListener("change", () => {
+        setDailyBackup({intervalDays: Number(dailyInterval.value)});
+        dailyInterval.value = String(getDailyBackup().intervalDays);
         renderDaily();
     });
     dailyTime.addEventListener("change", () => {
@@ -1245,7 +1259,7 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
     const group = tab.group("youthCloudBackup", "云端加密备份（阿里云 OSS）");
     group.slot({
         key: "youthCloudBackup",
-        keywords: ["每日自动备份", "定时备份", "云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传", "历史快照", "恢复", "隔离"],
+        keywords: ["自动加密备份", "自动备份", "定时备份", "每周备份", "云端备份", "阿里云", "OSS", "增量备份", "加密备份", "恢复密钥", "续传", "历史快照", "恢复", "隔离"],
         html: () => `<div class="b3-label config-item" id="youthCloudBackupBlock">
     <div class="fn__none" id="youthCloudIsolationBanner">
         <div class="fn__flex">
@@ -1293,14 +1307,16 @@ export const registerYouthCloudBackupGroup = (tab: SettingTabBuilder) => {
         <button class="b3-button fn__flex-center" id="youthCloudBackupBtn" disabled>立即备份</button>
     </div>
     <div class="fn__hr--small"></div>
-    <div class="fn__flex fn__flex-center">
+    <div class="fn__flex fn__flex-center" style="flex-wrap:wrap;gap:8px">
         <label class="fn__flex fn__flex-center">
             <input class="b3-switch" type="checkbox" id="youthDailyEnabled" disabled>
             <div class="fn__space"></div>
-            <span>每日自动加密备份</span>
+            <span>自动加密备份</span>
         </label>
-        <div class="fn__space"></div>
-        <input class="b3-text-field" type="time" id="youthDailyTime" aria-label="每日备份时间">
+        <select class="b3-select" id="youthDailyInterval" aria-label="自动备份频率">
+            ${AUTO_BACKUP_INTERVAL_OPTIONS.map(opt => `<option value="${opt.days}">${opt.label}</option>`).join("")}
+        </select>
+        <input class="b3-text-field" type="time" id="youthDailyTime" aria-label="自动备份时间">
     </div>
     <label class="fn__flex fn__flex-center fn__none">
         <input class="b3-switch" type="checkbox" id="youthDailyWifi" checked>

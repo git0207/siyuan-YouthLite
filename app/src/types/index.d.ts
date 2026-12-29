@@ -969,6 +969,7 @@ interface IFile {
     titleFormat?: "plain" | "inline-ast";
     titleRevision?: string;
     specTooNew?: boolean;
+    isDatabase?: boolean;
     hMtime: string;
     hCtime: string;
     hSize: string;

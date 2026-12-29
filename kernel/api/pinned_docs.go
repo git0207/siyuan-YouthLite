@@ -21,7 +21,7 @@ var getPinnedDocs = contractHandler(apicontract.GetPinnedDocs, func(c *gin.Conte
 			HSize: doc.HSize, HMtime: doc.HMtime, HCtime: doc.HCtime,
 			Name1: doc.Name1, Alias: doc.Alias, Memo: doc.Memo, Bookmark: doc.Bookmark,
 			Icon: doc.Icon, SubFileCount: doc.SubFileCount, Unavailable: doc.Unavailable, SpecTooNew: doc.SpecTooNew,
-			ChildrenSortMode: doc.ChildrenSortMode})
+			IsDatabase: doc.IsDatabase, ChildrenSortMode: doc.ChildrenSortMode})
 	}
 	return apicontract.Success(ret)
 })

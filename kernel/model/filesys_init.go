@@ -19,6 +19,8 @@ func init() {
 	filesys.DEKProvider = GetDEKIfUnlocked
 	filesys.DEKLockAcquire = HoldBoxReadLock
 	filesys.DEKLockRelease = ReleaseBoxReadLock
+	filesys.OnDocumentTreeDatabaseWrite = onDocTreeDocumentWrite
+	filesys.OnDocumentTreeStructureReload = ReloadFiletree
 	av.AVDEKProvider = GetDEKIfUnlocked
 	av.AVLockAcquire = HoldBoxReadLock
 	av.AVLockRelease = ReleaseBoxReadLock

@@ -1188,11 +1188,11 @@ export class Files extends Model {
         }
         const pending = this.docTree.locate(notebookId, id, {select: isSetCurrent, scroll: isSetCurrent, ignoreUnavailable});
         const interaction = this.docTree.interactionVersion;
-        await pending;
+        const locatedElement = await pending;
         if (interaction !== this.docTree.interactionVersion) { return; }
         const item = this.docTree.findItem(notebookId, id);
         if (setStorage) { this.getOpenPaths(); }
-        return item ? this.docTree.ensureRendered(item.occurrenceKey) : undefined;
+        return item ? this.docTree.ensureRendered(item.occurrenceKey) : locatedElement;
     }
 
     private getOpenPaths() {

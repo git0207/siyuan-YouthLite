@@ -68,6 +68,7 @@ type docTreeQuery struct {
 	key               string
 	publicRevisionKey string
 	refSort           bool
+	boundRows         map[string]bool
 }
 
 type docTreeBuild struct {
@@ -228,7 +229,18 @@ func newDocTreeQuery(ctx context.Context, notebook, parentID string, access DocT
 	}
 	query.sortMode = mode
 	query.refSort = mode == util.SortModeRefCountASC || mode == util.SortModeRefCountDESC
-	key, err := json.Marshal([]interface{}{util.DataDir, notebook, parentID, query.listPath, mode, Conf.Lang, access.Published, access.Policy, access.RefBoxes})
+	var rowsDigest string
+	if !access.Published && parentID != "" {
+		if isDB, rows, digest := docTreeDatabaseState(notebook, query.listPath); isDB && len(rows) > 0 {
+			query.boundRows = rows
+			rowsDigest = digest
+		}
+	}
+	var avMutation uint64
+	if mode == util.SortModeSubDocCountASC || mode == util.SortModeSubDocCountDESC {
+		avMutation = cache.GetAVDataMutationVersion()
+	}
+	key, err := json.Marshal([]interface{}{rowsDigest, avMutation, util.DataDir, notebook, parentID, query.listPath, mode, Conf.Lang, access.Published, access.Policy, access.RefBoxes})
 	if err != nil {
 		return nil, err
 	}
@@ -242,12 +254,15 @@ func newDocTreeQuery(ctx context.Context, notebook, parentID string, access DocT
 	return query, nil
 }
 
-func (query *docTreeQuery) childCount(ctx context.Context, p string) (int, error) {
+func (query *docTreeQuery) childCount(ctx context.Context, p string, rows map[string]bool) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	directory := strings.TrimSuffix(p, ".sy")
 	version, stable := cache.DocTreeSourceVersion(query.box.ID, true)
+	if len(rows) > 0 {
+		stable = false
+	}
 	if count, ok := cache.GetDocTreeChildCount(query.key, query.box.ID, directory); stable && ok {
 		return count, nil
 	}
@@ -264,6 +279,9 @@ func (query *docTreeQuery) childCount(ctx context.Context, p string) (int, error
 			return 0, err
 		}
 		if !docTreeEntry(entry, query.box.ID) {
+			continue
+		}
+		if rows[strings.TrimSuffix(entry.Name(), ".sy")] {
 			continue
 		}
 		childPath := path.Join(strings.TrimSuffix(p, ".sy"), entry.Name())
@@ -335,6 +353,9 @@ func (query *docTreeQuery) collect(ctx context.Context) (*cache.DocTreeOrder, er
 		if !docTreeEntry(entry, query.box.ID) {
 			continue
 		}
+		if query.boundRows[strings.TrimSuffix(entry.Name(), ".sy")] {
+			continue
+		}
 		p := path.Join(query.directory, entry.Name())
 		if !query.visibility(query.box.ID, p) {
 			continue
@@ -371,9 +392,19 @@ func (query *docTreeQuery) collect(ctx context.Context) (*cache.DocTreeOrder, er
 			file.Size = uint64(info.Size())
 		}
 		if query.sortMode == util.SortModeSubDocCountASC || query.sortMode == util.SortModeSubDocCountDESC {
-			file.SubFileCount, err = query.childCount(ctx, p)
-			if err != nil {
-				return nil, err
+			if !docTreeDirHasChildDocs(query.box.ID, p) {
+				file.SubFileCount = 0
+			} else {
+				var rows map[string]bool
+				if !query.access.Published && !specTooNew {
+					if isDB, bound, _ := docTreeDatabaseState(query.box.ID, p); isDB && len(bound) > 0 {
+						rows = bound
+					}
+				}
+				file.SubFileCount, err = query.childCount(ctx, p, rows)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 		files = append(files, file)
@@ -527,12 +558,22 @@ func ListDocTreeRange(ctx context.Context, notebook, parentID string, offset, li
 				file.Sort = order.Sort(result.Offset + index)
 				var cached bool
 				file.SubFileCount, cached = order.ChildCount(result.Offset + index)
-				if !cached {
-					file.SubFileCount, err = query.childCount(ctx, file.Path)
+				var rows map[string]bool
+				if !access.Published && !file.SpecTooNew {
+					isDB, bound, _ := docTreeDatabaseState(notebook, file.Path)
+					file.IsDatabase = isDB
+					if isDB && len(bound) > 0 {
+						rows = bound
+					}
+				}
+				if !cached || len(rows) > 0 {
+					file.SubFileCount, err = query.childCount(ctx, file.Path, rows)
 					if err != nil {
 						break
 					}
-					order.SetChildCount(result.Offset+index, file.SubFileCount)
+					if len(rows) == 0 {
+						order.SetChildCount(result.Offset+index, file.SubFileCount)
+					}
 				}
 				result.Files = append(result.Files, file)
 			}
@@ -585,6 +626,9 @@ func LocateDocTreeItem(ctx context.Context, notebook, id string, access DocTreeA
 				break
 			}
 			index := order.Index(childID)
+			if index < 0 && query.boundRows[childID] {
+				break
+			}
 			if index < 0 {
 				stepErr = errDocTreeUnavailable
 				break

@@ -31,7 +31,7 @@ export const renderDocTreeRowHTML = (item: IDocTreeItem, options: IDocTreeRowOpt
     const icon = root ? notebook?.icon : file?.icon;
     // 源版本高于当前客户端支持的文档只能占位显示，不能打开、拖拽或参与保存。
     const specTooNew = !root && !closed && !!file?.specTooNew;
-    const defaultIcon = closed && encrypted ? "lock" : root ? "notebook" : hasChildren ? "folder" : "file";
+    const defaultIcon = closed && encrypted ? "lock" : root ? "notebook" : file?.isDatabase ? "database" : hasChildren ? "folder" : "file";
     const iconExpands = !root && !pinned && !mobile && config.fileTree.docIconClickMode === 1;
     const iconChanges = !mobile && (root || !config.fileTree.docIconClickMode);
     const actionClasses = !mobile && !pinned ? `${iconExpands && hasChildren && !publish ? " file-tree__item--icon-expand" : ""}${

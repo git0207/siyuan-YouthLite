@@ -16,13 +16,9 @@ import {isMac, readText} from "../util/compatibility";
 import dayjs from "dayjs";
 /// #if !MOBILE
 import {openFileById} from "../../editor/util";
-/// #else
-import {openMobileFileById} from "../../mobile/editor";
-import {activeBlur} from "../../mobile/util/keyboardToolbar";
 /// #endif
 import {docTreeDataSource} from "../../layout/dock/docTree/dataSource";
 import {affectsChildDocs, listChildDocs, pageBlocks} from "./childDocs";
-import {bindChildSelection} from "./childSelection";
 import {getDocDisplayName, isEncryptedBox} from "../../util/pathName";
 import {commonHotkey} from "../wysiwyg/commonHotkey";
 import {nbsp2space} from "../util/normalizeText";
@@ -47,18 +43,17 @@ import {hideElements} from "../ui/hideElements";
 /// #if MOBILE
 import {updateMobileDocumentTitle} from "../../mobile/util/mobileDocumentTitle";
 import {callMobileAppShowKeyboard} from "../../mobile/util/mobileAppUtil";
-import {mountMobileChildFilter, shouldShowChildFilter} from "./childFilter";
 /// #endif
 
 export class Title {
-    public childList: HTMLElement;
+    private childParentID?: string;
     private childIDs = new Set<string>();
     private childRequest = 0;
     private childTimer: number;
     private childObserver: MutationObserver;
 
     public refreshChildren(event?: IWebSocketData) {
-        const {block, notebookId, model, options, app} = this.protyle;
+        const {block, notebookId, model, options} = this.protyle;
         /// #if MOBILE
         const isMainEditor = this.protyle.element?.id === "editor" ||
             window.siyuan.mobile?.editor?.protyle === this.protyle ||
@@ -68,29 +63,15 @@ export class Title {
         if (!model || !block?.rootID || !notebookId || options.history?.snapshot || options.backlinkData) return;
         /// #endif
         const parentID = block.rootID;
-        if (event && (!this.childList || !affectsChildDocs(parentID, this.childIDs, event))) return;
+        if (event && (this.childParentID !== parentID || !affectsChildDocs(parentID, this.childIDs, event))) return;
         clearTimeout(this.childTimer);
         this.childObserver?.disconnect();
         const request = ++this.childRequest;
-        if (!this.childList) {
-            this.childList = document.createElement("div");
-            this.childList.className = "protyle-children fn__none";
-            if (this.element.style.marginLeft) {
-                this.childList.style.marginLeft = this.element.style.marginLeft;
-            }
-            if (this.element.style.marginRight) {
-                this.childList.style.marginRight = this.element.style.marginRight;
-            }
-            this.element.after(this.childList);
-        }
-        const list = this.childList;
-        if (list.dataset.parentId !== parentID || block.parentID !== parentID) {
-            list.classList.add("fn__none");
-            list.replaceChildren();
+        if (this.childParentID !== parentID || block.parentID !== parentID) {
             this.childIDs.clear();
-            list.dataset.parentId = parentID;
         }
-        if (block.parentID !== parentID) return;
+        this.childParentID = block.parentID === parentID ? parentID : undefined;
+        if (!this.childParentID) return;
         const current = () => request === this.childRequest && !this.destroyed &&
             this.protyle.block.rootID === parentID && this.protyle.notebookId === notebookId;
         this.childTimer = window.setTimeout(async () => {
@@ -100,6 +81,7 @@ export class Title {
                 if (!files || !current()) return;
                 this.childIDs = new Set(files.map(file => file.id));
                 const editor = this.protyle.wysiwyg.element;
+                const databaseIDs = new Set(files.filter(file => file.isDatabase).map(file => file.id));
                 let last: Map<string, HTMLElement>;
                 const render = () => {
                     if (!current()) return;
@@ -107,35 +89,14 @@ export class Title {
                     if (last && last.size === pages.size && [...pages].every(([id, el]) =>
                         last.get(id) === el && el.dataset.childPage === id)) return;
                     last = pages;
-                    editor.querySelectorAll("[data-child-page]").forEach(el => el.removeAttribute("data-child-page"));
-                    pages.forEach((el, id) => el.dataset.childPage = id);
-                    const visible = files.filter(file => !pages.has(file.id));
-                    const rows = visible.map(file => {
-                        const row = document.createElement("button");
-                        row.type = "button";
-                        row.className = "b3-list-item";
-                        row.disabled = !!file.specTooNew;
-                        row.innerHTML = '<svg aria-hidden="true"><use xlink:href="#iconFileText"></use></svg><span></span>';
-                        row.lastElementChild.textContent = row.title = getDocDisplayName(file.name, file.titleEmpty);
-                        return row;
+                    editor.querySelectorAll("[data-child-page]").forEach(el => {
+                        el.removeAttribute("data-child-page");
+                        el.removeAttribute("data-child-database");
                     });
-                    list.replaceChildren(...rows);
-                    if (rows.length) {
-                        bindChildSelection(list, rows, visible, notebookId, this.protyle.path, this.getText(), id => {
-                            /// #if MOBILE
-                            activeBlur();
-                            void openMobileFileById(app, id, [Constants.CB_GET_HL], undefined, notebookId);
-                            /// #else
-                            openFileById({app, id, notebookId, action: [Constants.CB_GET_FOCUS, Constants.CB_GET_SCROLL]});
-                            /// #endif
-                        });
-                        /// #if MOBILE
-                        if (shouldShowChildFilter(visible.length, true)) {
-                            mountMobileChildFilter(list);
-                        }
-                        /// #endif
-                    }
-                    list.classList.toggle("fn__none", !rows.length);
+                    pages.forEach((el, id) => {
+                        el.dataset.childPage = id;
+                        if (databaseIDs.has(id)) el.dataset.childDatabase = "true";
+                    });
                 };
                 render();
                 if (files.length) {
@@ -793,7 +754,6 @@ export class Title {
         this.destroyed = true;
         clearTimeout(this.childTimer);
         this.childObserver?.disconnect();
-        this.childList?.remove();
         this.sourceRequest++;
         this.cancelPendingInput();
         this.richEditor?.destroy();

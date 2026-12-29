@@ -140,3 +140,51 @@ test("asynchronous failure backs off and disabling stops retries", async () => {
     await e.api.checkDailyBackup();
     assert.equal(e.calls.length, 2);
 });
+
+test("multi-day and weekly intervals wait exact calendar days and reject invalid values", async () => {
+    const e = load();
+    assert.equal(e.api.AUTO_BACKUP_INTERVAL_OPTIONS.length, 7);
+    assert.equal(e.api.formatBackupInterval(1), "每天");
+    assert.equal(e.api.formatBackupInterval(2), "每 2 天");
+    assert.equal(e.api.formatBackupInterval(7), "每周");
+
+    e.api.setDailyBackup({enabled: true, time: "21:00", intervalDays: 3});
+    assert.equal(e.api.getDailyBackup().intervalDays, 3);
+    e.api.setDailyBackup({intervalDays: 0});
+    e.api.setDailyBackup({intervalDays: 8});
+    assert.equal(e.api.getDailyBackup().intervalDays, 3);
+
+    // 12/30 21:00 首次执行
+    e.advance(1);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 1);
+    assert.equal(e.calls[0], "自动加密备份");
+    e.status.running = false;
+    e.status.lastCheckedAt = e.now();
+    await e.api.checkDailyBackup();
+
+    // 1 天后（12/31 21:00）与 2 天后（1/1 21:00）均跳过
+    e.advance(24 * 60);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 1);
+    e.advance(24 * 60);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 1);
+
+    // 3 天后（1/2 21:00）再次触发
+    e.advance(24 * 60);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 2);
+    e.status.running = false;
+    e.status.lastCheckedAt = e.now();
+    await e.api.checkDailyBackup();
+
+    // 切换为每周（7 天）
+    e.api.setDailyBackup({intervalDays: 7});
+    e.advance(6 * 24 * 60);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 2);
+    e.advance(24 * 60);
+    await e.api.checkDailyBackup();
+    assert.equal(e.calls.length, 3);
+});
