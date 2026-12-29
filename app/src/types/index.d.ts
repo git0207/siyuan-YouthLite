@@ -1385,6 +1385,8 @@ interface IAVTable extends IAVView {
      * 发布读取先过滤不可访问条目，再重新计算此日期、定位行索引及 rowCount。
      */
     calendarTargetDate?: number;
+    /** 当前视图通过筛选的全部有效日期条目中的最新开始时间，单位为毫秒；无有效日期条目时省略。 */
+    calendarLatestDate?: number;
     columns: IAVColumn[],
     rows: IAVRow[],
     rowCount: number,

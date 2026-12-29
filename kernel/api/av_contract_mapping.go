@@ -56,6 +56,7 @@ func toContractAVTable(value *av.Table) *apicontract.AVTable {
 		Calendar:           toContractAVCalendarSettings(value.Calendar),
 		CalendarRange:      toContractAVCalendarRange(value.CalendarRange),
 		CalendarTargetDate: value.CalendarTargetDate,
+		CalendarLatestDate: value.CalendarLatestDate,
 		Columns:            avContractSlice(value.Columns, func(value *av.TableColumn) *apicontract.AVTableColumn { return toContractAVTableColumn(value) }),
 		Rows:               avContractSlice(value.Rows, func(value *av.TableRow) *apicontract.AVTableRow { return toContractAVTableRow(value) }),
 		RowCount:           value.RowCount,

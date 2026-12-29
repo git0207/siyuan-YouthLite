@@ -8,6 +8,8 @@ export interface ICalendarState {
     dateType?: TAVCol;
     dateHasTemplate?: boolean;
     rowLimit?: number;
+    userNavigated?: boolean;
+    autoLocatedDateKeyID?: string;
     expandedWeeks: Set<number>;
     undatedOpen: boolean;
     undatedSelectedID?: string;

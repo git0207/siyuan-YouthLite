@@ -481,3 +481,102 @@ test("calendar edit-mode changes refresh controls and stale actions cannot creat
         assert.equal(paused, mobile ? 3 : 0);
     }
 });
+
+test("calendar defaults to the latest dated entry on initial open and respects manual navigation and target locate", async () => {
+    const today = dates.calendarDay(new Date(2026, 11, 29).getTime());
+    const latest = dates.calendarDay(new Date(2025, 0, 31).getTime());
+    const located = dates.calendarDay(new Date(2024, 5, 10).getTime());
+    const makeEnv = (initialAnchor: number) => {
+        const state: import("./state").ICalendarState = {
+            anchor: initialAnchor, mode: "month", weekStart: 1,
+            expandedWeeks: new Set(), undatedOpen: false, undatedSearch: "",
+        };
+        const handlers: Record<string, (event: unknown) => void> = {};
+        const root = {
+            querySelectorAll: (): unknown[] => [],
+            querySelector: () => ({addEventListener() {}}),
+            addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
+        };
+        const block = {dataset: {} as Record<string, string>, removeAttribute() {},
+            querySelector: (selector: string) => selector === ".av__calendar" ? root : null};
+        const requestedRanges: IAVCalendarRange[] = [];
+        let rendered = 0;
+        const api = {} as typeof import("./render");
+        const rangeFor = () => dates.getCalendarRange(state.anchor, state.mode, state.weekStart);
+        const makeData = (calendarLatestDate?: number, calendarTargetDate?: number): IAV => ({
+            viewID: "calendar",
+            view: {
+                calendar: {dateKeyID: "date", weekStart: 1, rowLimit: 3},
+                calendarRange: rangeFor(),
+                calendarLatestDate,
+                calendarTargetDate,
+                columns: [{id: "date", type: "date", name: "Date"}],
+                rows: [],
+            },
+        }) as unknown as IAV;
+        const modules: Record<string, unknown> = {
+            "../entryIcon": entryIcon,
+            "./date": dates,
+            "./state": {getCalendarState: () => state, getCalendarRequestRange: () => rangeFor()},
+            "./settings": {isCalendarDateColumn: () => true},
+            "./undated": {getCalendarUndatedHTML: () => "", bindCalendarUndated() {}},
+            "../render": {
+                genTabHeaderHTML: () => "",
+                avRender: async (_el: HTMLElement, protyle: IProtyle, cb?: (data: IAV) => void) => {
+                    requestedRanges.push(rangeFor());
+                    await api.renderCalendar(block as unknown as HTMLElement, protyle, makeData(latest), cb);
+                },
+            },
+            "../../../../util/escape": {escapeAttr, escapeHtml, escapeHtmlTextAndAttr},
+            "../../../../constants": {Constants: {ZWSP: ""}},
+            "../container": {replaceAVContainer: () => { rendered++; }},
+            "../virtualScroll": {getAVSelectedItemIDs: (): string[] => [], setAVData() {}},
+            "../search": search,
+            "../richText": {renderAVRichTextElements() {}},
+            "../locate": {finishAVLocate() {}},
+            "../../../../util/functions": {isMobile: () => false},
+        };
+        runInNewContext(transpileModule(readFileSync(join(__dirname, "render.ts"), "utf8"), {
+            compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2020},
+        }).outputText, {
+            exports: api,
+            require: (name: string) => name === "./capabilities" || name === "../capabilities" ? capabilities : (modules[name] || {}),
+            window: {siyuan: {config: {lang: "en"}, languages: {}, menus: {menu: {remove() {}}}}},
+            document: {activeElement: null},
+        });
+        const protyle = {disabled: false, options: {}} as IProtyle;
+        return {api, state, handlers, block, protyle, makeData, requestedRanges, getRendered: () => rendered};
+    };
+
+    // 1. 首次打开历史账本日历时，自动定位到最新日期并按新月份重新拉取
+    const historical = makeEnv(today);
+    await historical.api.renderCalendar(historical.block as unknown as HTMLElement, historical.protyle,
+        historical.makeData(latest));
+    assert.equal(historical.state.anchor, latest);
+    assert.equal(historical.requestedRanges.length, 1);
+    assert.equal(historical.getRendered(), 1);
+
+    // 2. 用户手动点击「今天」后不再被拉回历史最新日期
+    historical.handlers.click({
+        stopPropagation() {},
+        target: {closest: (s: string) => s === "[data-calendar-action]" ? {dataset: {calendarAction: "today"}} : null},
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(historical.state.userNavigated, true);
+    assert.equal(historical.state.anchor, dates.calendarDay(Date.now()));
+    assert.equal(historical.requestedRanges.length, 2);
+
+    // 3. 明确指定 calendarTargetDate 时优先定位目标条目，不被最新日期覆盖
+    const locateEnv = makeEnv(today);
+    await locateEnv.api.renderCalendar(locateEnv.block as unknown as HTMLElement, locateEnv.protyle,
+        locateEnv.makeData(latest, located));
+    assert.equal(locateEnv.state.anchor, located);
+
+    // 4. 空表无有效日期时保持在今天，不触发额外拉取
+    const emptyEnv = makeEnv(today);
+    await emptyEnv.api.renderCalendar(emptyEnv.block as unknown as HTMLElement, emptyEnv.protyle,
+        emptyEnv.makeData(undefined));
+    assert.equal(emptyEnv.state.anchor, today);
+    assert.equal(emptyEnv.requestedRanges.length, 0);
+    assert.equal(emptyEnv.getRendered(), 1);
+});

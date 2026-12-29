@@ -765,6 +765,7 @@ func FilterViewByPublishAccess(c *gin.Context, publishAccess PublishAccess, view
 		if ret.GetType() == av.LayoutTypeCalendar {
 			table.RowCount = len(filteredRows)
 			table.CalendarTargetDate = nil
+			table.CalendarLatestDate = nil
 		}
 		if table.Groups != nil {
 			for i, viewable := range table.Groups {

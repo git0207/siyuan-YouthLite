@@ -386,6 +386,12 @@ export const renderCalendar = async (blockElement: HTMLElement, protyle: IProtyl
         if (view.calendarTargetDate < current.start || view.calendarTargetDate >= current.end) {
             state.anchor = calendarDay(view.calendarTargetDate);
         }
+        state.autoLocatedDateKeyID = dateColumn?.id;
+    } else if (dateColumn && !state.userNavigated && state.autoLocatedDateKeyID !== dateColumn.id) {
+        state.autoLocatedDateKeyID = dateColumn.id;
+        if (view.calendarLatestDate !== undefined) {
+            state.anchor = calendarDay(view.calendarLatestDate);
+        }
     }
     const range = getCalendarRequestRange(blockElement, data.viewID);
     if (view.calendarRange?.start !== range.start || view.calendarRange?.end !== range.end || view.calendarRange?.timeZone !== range.timeZone) {
@@ -486,6 +492,7 @@ export const renderCalendar = async (blockElement: HTMLElement, protyle: IProtyl
         if (!dateEditable || !canEditCalendar(protyle)) {
             return;
         }
+        state.userNavigated = true;
         state.anchor = date;
         createAttributeViewItem({protyle, blockElement, templateID: data.defaultTemplateID,
             position: {calendarDate: date}});
@@ -536,12 +543,14 @@ export const renderCalendar = async (blockElement: HTMLElement, protyle: IProtyl
         if (action) {
             if (action === "jump") {
                 openCalendarJump(state.anchor, state.weekStart, date => {
+                    state.userNavigated = true;
                     state.anchor = date;
                     state.expandedWeeks.clear();
                     refresh();
                 });
                 return;
             }
+            state.userNavigated = true;
             if (action === "today") {
                 state.anchor = calendarDay(Date.now());
             } else if (state.mode === "week") {

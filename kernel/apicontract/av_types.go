@@ -13,6 +13,8 @@ type AVTable struct {
 	// 可访问且通过筛选的定位条目的开始时间，单位为毫秒；无有效定位日期时省略。
 	// 发布读取先过滤不可访问条目，再重新计算此日期、定位行索引及 rowCount。
 	CalendarTargetDate *int64 `json:"calendarTargetDate,omitempty" api:"optional"`
+	// 当前视图通过筛选的全部有效日期条目中的最新开始时间，单位为毫秒；无有效日期条目时省略。
+	CalendarLatestDate *int64 `json:"calendarLatestDate,omitempty" api:"optional"`
 	*AVBaseInstance
 	Columns  []*AVTableColumn `json:"columns" api:"optional,nullable"`
 	Rows     []*AVTableRow    `json:"rows" api:"optional,nullable"`

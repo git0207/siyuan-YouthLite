@@ -200,6 +200,7 @@ func FilterCalendarRows(calendar *Calendar, dateRange *CalendarRange, targetItem
 	}
 	calendar.CalendarRange = dateRange
 	calendar.CalendarTargetDate = nil
+	calendar.CalendarLatestDate = nil
 	calendar.UndatedRows = nil
 	key := calendar.GetColumn(calendar.Calendar.DateKeyID)
 	if nil == key || !IsCalendarDateType(key.Type) {
@@ -228,6 +229,10 @@ func FilterCalendarRows(calendar *Calendar, dateRange *CalendarRange, targetItem
 				calendar.UndatedRows = append(calendar.UndatedRows, row)
 			}
 			continue
+		}
+		if calendar.CalendarLatestDate == nil || start > *calendar.CalendarLatestDate {
+			latest := start
+			calendar.CalendarLatestDate = &latest
 		}
 		target := targetItemID != "" && row.ID == targetItemID
 		if target {

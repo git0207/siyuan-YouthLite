@@ -14418,6 +14418,9 @@
             "calendar": {
               "$ref": "#/$defs/AVCalendarSettings"
             },
+            "calendarLatestDate": {
+              "type": "integer"
+            },
             "calendarRange": {
               "$ref": "#/$defs/AVCalendarRange"
             },
@@ -14616,6 +14619,9 @@
           "properties": {
             "calendar": {
               "$ref": "#/$defs/AVCalendarSettings"
+            },
+            "calendarLatestDate": {
+              "type": "integer"
             },
             "calendarRange": {
               "$ref": "#/$defs/AVCalendarRange"
