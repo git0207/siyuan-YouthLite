@@ -249,7 +249,6 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 		RepoPath:       repoPath,
 		DeviceID:       devID,
 		MasterKey:      opts.MasterKey,
-		ConcurrentReqs: 6,
 		InitialHeadSeq: initSeq,
 		InitialIndexID: initIdx,
 	})
@@ -297,12 +296,12 @@ func SyncOSSWorkspaceCore(ctx context.Context, opts OSSSyncOptions) (result OSSS
 	}
 
 	var (
-		changes  *dejavu.MergeResult
-		stat     *dejavu.TrafficStat
-		plan     ledgermerge.LedgerPlan
-		current  *entity.Index
-		retries  int
-		start    = time.Now()
+		changes *dejavu.MergeResult
+		stat    *dejavu.TrafficStat
+		plan    ledgermerge.LedgerPlan
+		current *entity.Index
+		retries int
+		start   = time.Now()
 	)
 	for attempt := 0; attempt <= ossSyncMaxRetries; attempt++ {
 		if ctx != nil && ctx.Err() != nil {

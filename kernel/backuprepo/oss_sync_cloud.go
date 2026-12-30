@@ -61,6 +61,7 @@ type OSSSyncCloud struct {
 	deviceID   string
 	masterKey  []byte
 	concurrent int
+	uploads    uploadWindow
 
 	headMu          sync.Mutex
 	lastKnownSeq    int
@@ -84,7 +85,7 @@ func NewOSSSyncCloud(opts OSSSyncCloudOptions) (*OSSSyncCloud, error) {
 	}
 	conc := opts.ConcurrentReqs
 	if conc < 1 {
-		conc = 6
+		conc = 3
 	}
 	if conc > 16 {
 		conc = 16
@@ -106,6 +107,7 @@ func NewOSSSyncCloud(opts OSSSyncCloudOptions) (*OSSSyncCloud, error) {
 		deviceID:        strings.TrimSpace(opts.DeviceID),
 		masterKey:       mk,
 		concurrent:      conc,
+		uploads:         uploadWindow{limit: conc},
 		lastKnownSeq:    opts.InitialHeadSeq,
 		lastKnownIndex:  strings.TrimSpace(opts.InitialIndexID),
 		lastKnownActive: opts.InitialHeadSeq > 0 && IsValidHex40(strings.TrimSpace(opts.InitialIndexID)),
@@ -395,9 +397,11 @@ func (c *OSSSyncCloud) UploadBytes(filePath string, data []byte, overwrite bool)
 	}
 
 	cloudKey := c.cloudKeyForRel(rel)
-	err = c.store.Put(c.ctx(), cloudKey, payload, PutOptions{
-		ForbidOverwrite: !overwrite,
-	})
+	if !overwrite && isPreEncryptedDejavuObject(rel) {
+		err = c.putChunk(c.ctx(), cloudKey, payload)
+	} else {
+		err = c.store.Put(c.ctx(), cloudKey, payload, PutOptions{ForbidOverwrite: !overwrite})
+	}
 	if err != nil {
 		if !overwrite && errors.Is(err, ErrAlreadyExists) {
 			return 0, nil
