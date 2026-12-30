@@ -76,7 +76,7 @@ const createHarness = () => {
             fetchSyncPost: (_url: string, data: {id: string}) => new Promise(resolve => pathRequests.push({id: data.id, resolve})),
             fetchPost: (url: string, data: unknown, receive: (response: unknown) => void) => requests.push({url, data, receive}),
         },
-        "../emoji/fileTreeIcon": icon,
+        "../emoji/pageIcon": require("../emoji/pageIcon"), "../emoji/fileTreeIcon": icon,
         "../constants": {Constants: constants},
         "../util/escape": escape,
         "../util/functions": {isWindow: () => false},

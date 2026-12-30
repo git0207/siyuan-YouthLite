@@ -23,6 +23,7 @@ type PinnedDoc struct {
 	// SpecTooNew 为 true 时源版本高于当前客户端支持的版本，名称等字段只来自占位读取，文档不可打开或编辑。
 	SpecTooNew bool `json:"specTooNew,omitempty"`
 	IsDatabase bool `json:"isDatabase,omitempty"`
+	HasContent bool `json:"hasContent,omitempty"`
 }
 
 type UpdatePinnedDocsRequest struct {

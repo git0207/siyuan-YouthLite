@@ -12,9 +12,12 @@ export const standaloneChildID = (children: ReadonlySet<string>, ref: DOMStringM
     }
 };
 
-// 第十版没有保存转换标识，用直属关系和独占段落的动态引用识别页面。
+// 新入口同时绑定段落和目标，复制后的块不能继承原页面的移动或删除行为。
+// 旧版只认同秒创建的子页或同秒生成的至少三个不同子页入口，重复候选不参与页面操作。
 export const pageBlocks = (editor: ParentNode, children: ReadonlySet<string>) => {
     const pages = new Map<string, HTMLElement>();
+    const candidates: {id: string, block: HTMLElement, time?: string}[] = [];
+    const groups = new Map<string, Set<string>>();
     for (const ref of editor.querySelectorAll<HTMLElement>('span[data-type="block-ref"][data-subtype="d"]')) {
         const content = ref.parentElement;
         const block = content.parentElement;
@@ -23,9 +26,34 @@ export const pageBlocks = (editor: ParentNode, children: ReadonlySet<string>) =>
             content.querySelectorAll(":scope > [data-type=block-ref]").length !== 1 ||
             block.closest(".protyle-wysiwyg__embed, [data-type=NodeBlockQueryEmbed]")) continue;
         const id = standaloneChildID(children, ref.dataset, content.textContent, ref.textContent);
-        if (id && !pages.has(id)) pages.set(id, block);
+        if (!id) continue;
+        const blockID = block.dataset.nodeId;
+        const marker = block.getAttribute("custom-sy-child-page");
+        if (marker !== null) {
+            if (marker === blockID + ":" + id) {
+                pages.set(id, block);
+                candidates.push({id, block});
+            }
+            continue;
+        }
+        if (!blockID || block.parentElement?.closest("[data-node-id][data-type^=Node]:not([data-type=NodeDocument])")) continue;
+        const time = blockID.slice(0, 14);
+        if (!groups.has(time)) groups.set(time, new Set());
+        groups.get(time).add(id);
+        candidates.push({id, block, time});
     }
-    return pages;
+    const ambiguous = new Set<string>();
+    const inferred = new Map<string, HTMLElement>();
+    for (const {id, block, time} of candidates) {
+        if (!time || pages.has(id) || (id.slice(0, 14) !== time && groups.get(time).size < 3)) continue;
+        if (inferred.has(id)) ambiguous.add(id);
+        inferred.set(id, block);
+    }
+    const ordered = new Map<string, HTMLElement>();
+    for (const {id, block} of candidates) {
+        if (!ambiguous.has(id) && (pages.get(id) || inferred.get(id)) === block) ordered.set(id, block);
+    }
+    return ordered;
 };
 
 // 从上到下填回原有页面位置。相邻页面的锚点必须使用前一个位置的新块 ID。
@@ -62,9 +90,14 @@ export const childDeletePaths = (parent: string, files: (Child & {path: string})
 
 export const affectsChildDocs = (parentID: string, children: Set<string>, {cmd, data}: Pick<IWebSocketData, "cmd" | "data">) => {
     const direct = (path?: string) => path?.split("/").at(-2) === parentID;
-    const moved = (move: {fromPath: string, newPath: string}) => direct(move.fromPath) || direct(move.newPath);
+    const nested = (path?: string) => children.has(path?.split("/").at(-2));
+    const moved = (move: {fromPath: string, newPath: string}) => direct(move.fromPath) || direct(move.newPath) ||
+        nested(move.fromPath) || nested(move.newPath);
     switch (cmd) {
+        case "docPageChanged":
+            return children.has(data);
         case "create":
+            return direct(data.path) || nested(data.path);
         case "rename":
             return direct(data.path);
         case "moveDoc":
@@ -72,7 +105,7 @@ export const affectsChildDocs = (parentID: string, children: Set<string>, {cmd, 
         case "moveDocs":
             return data.moves.some(moved);
         case "removeDoc":
-            return data.ids.some((id: string) => children.has(id));
+            return children.has(data.parentID) || data.ids.some((id: string) => children.has(id));
         case "reloadFiletree":
             return true;
         default:
@@ -80,7 +113,8 @@ export const affectsChildDocs = (parentID: string, children: Set<string>, {cmd, 
     }
 };
 
-type ChildRange = Pick<IDocTreeRange, "total" | "revision" | "stale"> & {files: Pick<IFile, "id" | "name" | "titleEmpty" | "specTooNew" | "isDatabase">[]};
+type ChildFile = Pick<IFile, "id" | "name" | "titleEmpty" | "specTooNew" | "isDatabase" | "hasContent"> & {subFileCount?: number};
+type ChildRange = Pick<IDocTreeRange, "total" | "revision" | "stale"> & {files: ChildFile[]};
 
 export const listChildDocs = async (read: (offset: number, revision?: string) => Promise<ChildRange>, current: () => boolean) => {
     // 目录在分段读取时发生变化，需要从头读取，避免拼接不同版本的列表。

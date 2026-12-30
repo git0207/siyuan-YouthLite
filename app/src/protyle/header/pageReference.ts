@@ -2,6 +2,8 @@ import {showMessage} from "../../dialog/message";
 import {documentParentID} from "../../util/documentCreate";
 import {fetchSyncPost} from "../../util/fetch";
 
+export const childPageAttribute = "custom-sy-child-page";
+
 export const pageReference = (id: string, title: string) => {
     const link = document.createElement("span");
     link.dataset.type = "block-ref";
@@ -17,8 +19,10 @@ export const appendPageBlocks = async (path: string, children: Map<string, strin
     const parentID = documentParentID(path);
     if (!parentID || !children.size) return;
     try {
-        const data = Array.from(children, ([id, name]) =>
-            `<div data-node-id="${Lute.NewNodeID()}" data-type="NodeParagraph" class="p"><div contenteditable="true">${pageReference(id, name).outerHTML}</div><div class="protyle-attr" contenteditable="false"></div></div>`).join("");
+        const data = Array.from(children, ([id, name]) => {
+            const blockID = Lute.NewNodeID();
+            return `<div data-node-id="${blockID}" data-type="NodeParagraph" class="p" ${childPageAttribute}="${blockID}:${id}"><div contenteditable="true">${pageReference(id, name).outerHTML}</div><div class="protyle-attr" contenteditable="false"></div></div>`;
+        }).join("");
         const response = await fetchSyncPost("/api/block/appendBlock", {dataType: "dom", parentID, data});
         if (response.code === 0) return;
     } catch (error) {

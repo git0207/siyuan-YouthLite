@@ -970,6 +970,7 @@ interface IFile {
     titleRevision?: string;
     specTooNew?: boolean;
     isDatabase?: boolean;
+    hasContent?: boolean;
     hMtime: string;
     hCtime: string;
     hSize: string;

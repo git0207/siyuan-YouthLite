@@ -17,10 +17,10 @@ func TestDocTreeReferenceCounts(t *testing.T) {
 	}
 	fixture.SetMaxOpenConns(1)
 	defer fixture.Close()
-	if _, err = fixture.Exec("CREATE TABLE refs (def_block_root_id TEXT, block_id TEXT, box TEXT, path TEXT)"); err != nil {
+	if _, err = fixture.Exec("CREATE TABLE blocks (id, root_id, parent_id, box, path, type, markdown, ial); CREATE TABLE refs (def_block_root_id TEXT, block_id TEXT, box TEXT, path TEXT, type, def_block_id, root_id, markdown)"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = fixture.Exec("INSERT INTO refs VALUES ('target','a','normal','/visible.sy'), ('target','a','normal','/visible.sy'), ('target','b','normal','/visible.sy'), ('target','c','normal','/hidden.sy'), ('other','d','normal','/visible.sy')"); err != nil {
+	if _, err = fixture.Exec("INSERT INTO refs (def_block_root_id,block_id,box,path) VALUES ('target','a','normal','/visible.sy'), ('target','a','normal','/visible.sy'), ('target','b','normal','/visible.sy'), ('target','c','normal','/hidden.sy'), ('other','d','normal','/visible.sy')"); err != nil {
 		t.Fatal(err)
 	}
 	previous := db

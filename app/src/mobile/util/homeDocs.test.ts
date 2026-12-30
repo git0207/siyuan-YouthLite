@@ -44,3 +44,11 @@ test("home resolves database page icons independently from normal docs and year 
         {id: "doc-year", isDatabase: false},
     ]);
 });
+
+test("home uses page content and children without overriding database icons", () => {
+    const docs = ["blank", "text", "parent", "table"].map(id => ({id, box: "book", title: id, hpath: id}));
+    const result = applyHomeDatabaseFlags(docs, [{id: "blank"}, {id: "text", hasContent: true},
+        {id: "parent", subFileCount: 1}, {id: "table", isDatabase: true, hasContent: true}]);
+    assert.deepEqual(result.map(doc => resolveHomeDocIcon("iconCalendar", doc.isDatabase, doc.hasContent)),
+        ["iconFile", "iconFileText", "iconFileText", "iconTablePage"]);
+});

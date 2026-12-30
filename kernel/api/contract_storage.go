@@ -53,7 +53,7 @@ func recentDocContracts(values []*model.RecentDoc, includeActivity bool) []*apic
 		if value == nil {
 			continue
 		}
-		doc := &apicontract.RecentDoc{RootID: value.RootID, Icon: value.Icon, Title: value.Title, IsDatabase: value.IsDatabase}
+		doc := &apicontract.RecentDoc{RootID: value.RootID, Icon: value.Icon, Title: value.Title, HasContent: value.HasContent, IsDatabase: value.IsDatabase}
 		if includeActivity {
 			doc.ViewedAt, doc.ClosedAt, doc.OpenAt = value.ViewedAt, value.ClosedAt, value.OpenAt
 		}

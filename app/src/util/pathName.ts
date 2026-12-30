@@ -1,3 +1,4 @@
+import {pageIcon} from "../emoji/pageIcon";
 import {toggleMenu} from "../menus/menuToggle";
 import * as path from "path";
 import {fetchPost, fetchSyncPost} from "./fetch";
@@ -843,7 +844,7 @@ const getLeaf = (liElement: HTMLElement, flashcard: boolean, onRender?: (root: E
             } else if (item.count && item.count > 0) {
                 countHTML = `<span class="popover__block counter b3-tooltips b3-tooltips__w" aria-label="${window.siyuan.languages.ref}">${item.count}</span>`;
             }
-            const defaultIcon = item.subFileCount === 0 ? "file" : "folder";
+            const defaultIcon = pageIcon(item);
             fileHTML += `<li data-box="${notebookId}" class="b3-list-item" data-path="${item.path}"${getFileTreeDefaultIconAttr(item.icon, defaultIcon)}>
     <span style="padding-left: ${item.path.split("/").length * 8}px" class="b3-list-item__toggle b3-list-item__toggle--hl${item.subFileCount === 0 ? " fn__hidden" : ""}">
         <svg class="b3-list-item__arrow"><use xlink:href="#iconRight"></use></svg>

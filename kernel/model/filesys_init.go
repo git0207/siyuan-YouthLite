@@ -20,7 +20,11 @@ func init() {
 	filesys.DEKLockAcquire = HoldBoxReadLock
 	filesys.DEKLockRelease = ReleaseBoxReadLock
 	filesys.OnDocumentTreeDatabaseWrite = onDocTreeDocumentWrite
-	filesys.OnDocumentTreeStructureReload = ReloadFiletree
+	filesys.OnDocumentTreeStructureReload = func(box, p string) {
+		invalidateDocTreeDatabaseCache(box, p)
+		ReloadFiletree()
+		util.BroadcastByType("protyle", "docPageChanged", 0, "", util.GetTreeID(p))
+	}
 	av.AVDEKProvider = GetDEKIfUnlocked
 	av.AVLockAcquire = HoldBoxReadLock
 	av.AVLockRelease = ReleaseBoxReadLock

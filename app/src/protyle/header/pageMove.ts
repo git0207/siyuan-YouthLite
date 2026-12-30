@@ -18,7 +18,18 @@ const readPages = async (id: string, children: Set<string>, notebook?: string) =
     if (result.code !== 0) throw new Error(result.msg);
     const template = document.createElement("template");
     template.innerHTML = result.data.dom;
-    return pageBlocks(template.content, children);
+    const pages = pageBlocks(template.content, children);
+    if (pages.size === children.size || children.size >= 3) return pages;
+    const refs = template.content.querySelectorAll<HTMLElement>('div[data-type="NodeParagraph"]:not([custom-sy-child-page]) > [contenteditable] > span[data-type="block-ref"][data-subtype="d"]');
+    if (refs.length < 3 || !Array.from(refs).some(ref => children.has(ref.dataset.id) && !pages.has(ref.dataset.id))) return pages;
+    const info = await fetchSyncPost("/api/block/getBlockInfo", {id, notebook});
+    if (info.code !== 0 || !info.data?.path) return pages;
+    const list = await fetchSyncPost("/api/filetree/listDocsByPath", {
+        notebook: info.data.box, path: info.data.path, maxListCount: 0, showHidden: true,
+    });
+    if (list.code !== 0) return pages;
+    const siblings = new Set([...children, ...list.data.files.map(file => file.id)]);
+    return new Map([...pageBlocks(template.content, siblings)].filter(([child]) => children.has(child)));
 };
 
 const removePages = async (ids: string[]) => {
@@ -136,7 +147,7 @@ const movePages = async (elements: Element[], target: string) => {
     if (children.code !== 0 || childDeletePaths(path, children.data.files || [], ids).length !== ids.size) {
         throw new Error("Child page hierarchy changed");
     }
-    const saved = await readPages(rootID, ids, box);
+    const saved = await readPages(rootID, new Set(children.data.files.map(file => file.id)), box);
     if (pages.some(page => saved.get(page.getAttribute("data-child-page"))?.dataset.nodeId !== page.getAttribute("data-node-id"))) {
         throw new Error("Child page block changed");
     }

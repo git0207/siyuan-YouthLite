@@ -196,7 +196,7 @@ func GetBacklinkDatabases(id, keyword, boxID string, containChildren bool, filte
 	if definition == nil {
 		return ret, nil
 	}
-	refs := sql.QueryRefsByDefIDInBox(id, containChildren, boxID)
+	refs := sql.QueryBacklinksInBox(id, containChildren, boxID)
 	var ids []string
 	for _, ref := range refs {
 		ids = append(ids, ref.BlockID)

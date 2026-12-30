@@ -55,7 +55,7 @@ func QueryDocTreeRefCounts(ids, boxes []string, visible func(string, string) boo
 	}
 	for _, boxID := range boxes {
 		for start := 0; ; start += 512 {
-			stmt := "SELECT def_block_root_id, box, path, COUNT(DISTINCT block_id) FROM refs"
+			stmt := "SELECT def_block_root_id, box, path, COUNT(DISTINCT block_id) FROM " + backlinkRefs
 			var args []interface{}
 			if ids != nil {
 				for _, id := range ids[start:min(start+512, len(ids))] {

@@ -212,7 +212,7 @@ func GetBackmentionDoc(defID, refTreeID, keyword string, containChildren, highli
 	}
 	rootID := sqlBlock.RootID
 
-	refs := sql.QueryRefsByDefID(defID, containChildren)
+	refs := sql.QueryBacklinksInBox(defID, containChildren, "")
 	refs = removeDuplicatedRefs(refs)
 
 	linkRefs, _, excludeBacklinkIDs, originalRefBlockIDs := buildLinkRefsInBox(rootID, refs, keywords, "", accessible == nil)
@@ -288,11 +288,11 @@ func GetBacklinkDocWithSort(defID, refTreeID, keyword string, containChildren, h
 	}
 	rootID := sqlBlock.RootID
 
-	tmpRefs := sql.QueryRefsByDefID(defID, containChildren)
+	tmpRefs := sql.QueryBacklinksInBox(defID, containChildren, "")
 	var encBoxIDUsed string
 	if len(tmpRefs) == 0 {
 		for _, encBoxID := range treenode.GetOpenedEncryptedBoxIDs() {
-			if encRefs := sql.QueryRefsByDefIDInBox(defID, containChildren, encBoxID); len(encRefs) > 0 {
+			if encRefs := sql.QueryBacklinksInBox(defID, containChildren, encBoxID); len(encRefs) > 0 {
 				tmpRefs = encRefs
 				encBoxIDUsed = encBoxID
 				break
@@ -355,7 +355,7 @@ func GetBacklinkDocInBoxWithSort(defID, refTreeID, keyword string, containChildr
 	}
 	rootID := sqlBlock.RootID
 
-	tmpRefs := sql.QueryRefsByDefIDInBox(defID, containChildren, boxID)
+	tmpRefs := sql.QueryBacklinksInBox(defID, containChildren, boxID)
 	var refs []*sql.Ref
 	for _, ref := range tmpRefs {
 		if ref.RootID == refTreeID {
@@ -404,7 +404,7 @@ func GetBackmentionDocInBox(defID, refTreeID, keyword string, containChildren, h
 	}
 	rootID := sqlBlock.RootID
 
-	refs := sql.QueryRefsByDefIDInBox(defID, containChildren, boxID)
+	refs := sql.QueryBacklinksInBox(defID, containChildren, boxID)
 	refs = removeDuplicatedRefs(refs)
 
 	linkRefs, _, excludeBacklinkIDs, originalRefBlockIDs := buildLinkRefsInBox(rootID, refs, keywords, boxID, accessible == nil)
@@ -661,7 +661,7 @@ func getBacklink2InBox(id, keyword, mentionKeyword string, sortMode, mentionSort
 		return
 	}
 
-	refs := sql.QueryRefsByDefIDInBox(id, containChildren, boxID)
+	refs := sql.QueryBacklinksInBox(id, containChildren, boxID)
 	refs = removeDuplicatedRefs(refs)
 
 	linkRefs, linkRefsCount, excludeBacklinkIDs, _ := buildLinkRefsInBox(rootID, refs, keywords, boxID, accessible == nil)

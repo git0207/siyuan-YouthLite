@@ -14,6 +14,7 @@ type DocInfo struct {
 	IAL          map[string]string `json:"ial"`
 	Icon         string            `json:"icon"`
 	IsDatabase   bool              `json:"isDatabase,omitempty"`
+	HasContent   bool              `json:"hasContent,omitempty"`
 	AttrViews    []*DocAttrView    `json:"attrViews"`
 }
 

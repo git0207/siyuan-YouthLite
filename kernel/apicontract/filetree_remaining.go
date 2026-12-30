@@ -261,6 +261,7 @@ type FileTreeFile struct {
 	// 源版本高于当前客户端支持的版本时为 true，name 等属性只来自占位读取，文档不可打开或编辑。
 	SpecTooNew        bool   `json:"specTooNew,omitempty"`
 	IsDatabase        bool   `json:"isDatabase,omitempty"`
+	HasContent        bool   `json:"hasContent,omitempty"`
 	Icon              string `json:"icon"`
 	Name1             string `json:"name1"`
 	Alias             string `json:"alias"`

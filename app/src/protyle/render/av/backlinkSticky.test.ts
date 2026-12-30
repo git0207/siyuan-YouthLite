@@ -120,6 +120,7 @@ test("backlink scrolling clears fixed rows and their spacers without calculating
     const header = makeRow("av__row--header--fixed", "av__row--header-placeholder");
     const footer = makeRow("av__row--footer--fixed", "av__row--footer--placeholder");
     const block = {
+        dataset: {},
         classList: {contains: (name: string) => name === "av--backlink"},
         querySelector: () => views,
         querySelectorAll: (selector: string) => selector.includes("header") ? [header] : [footer],

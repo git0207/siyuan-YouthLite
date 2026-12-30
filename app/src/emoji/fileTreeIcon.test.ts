@@ -113,6 +113,14 @@ describe("file tree icon", () => {
         assert.equal(dataset.defaultIcon, "folder");
         assert.match(iconElement.innerHTML, /#iconFileText/);
 
+        toggleElement.classList = classes("b3-list-item__toggle", "fn__hidden");
+        dataset.hasContent = "true";
+        syncFileTreeItemDefaultIcon(liElement);
+        assert.match(iconElement.innerHTML, /#iconFileText/);
+        delete dataset.hasContent;
+        syncFileTreeItemDefaultIcon(liElement);
+        assert.match(iconElement.innerHTML, /#iconFile"/);
+
         updateFileTreeItemIcon(liElement, "1f4c4");
         assert.equal("defaultIcon" in dataset, false);
         assert.equal(iconElement.innerHTML, "📄");

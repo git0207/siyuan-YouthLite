@@ -57,7 +57,7 @@ const browserCases = async (sourceCode: string) => {
         "./functions": {isMobile: () => mobile},
         "./escape": {escapeHtml: (text: string) => text, escapeHtmlTextAndAttr: (text: string) => text, escapeAriaLabel: (text: string) => text},
         "../constants": {Constants: {LOCAL_MOVE_PATH: "move"}},
-        "../emoji/fileTreeIcon": {getFileTreeDefaultIconAttr: () => "", getFileTreeIconHTML: () => ""},
+        "../emoji/pageIcon": {pageIcon: () => "file"}, "../emoji/fileTreeIcon": {getFileTreeDefaultIconAttr: () => "", getFileTreeIconHTML: () => ""},
         "../protyle/util/compatibility": {updateHotkeyTip: (text: string) => text, setStorageVal() {}, isOnlyMeta: (event: MouseEvent) => event.ctrlKey},
         "../protyle/util/hotKey": {matchHotKey: () => false},
         "./fileTreeTooltip": {genFileTreeDocAriaLabel: () => "Document"},

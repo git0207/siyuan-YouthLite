@@ -29,6 +29,7 @@ type docTreeDatabaseCacheEntry struct {
 	modTime    int64
 	size       int64
 	avMutation uint64
+	hasContent bool
 	isDatabase bool
 	avID       string
 	boundRows  map[string]bool
@@ -217,13 +218,20 @@ func docTreeDirHasChildDocs(box, p string) bool {
 	return false
 }
 
-// docTreeDatabaseState 返回文档是否为独立多维表页面及其绑定记录文档 ID 集合。
-// 数据库读取失败或绑定关系无法确认时优先保留文档可见性（返回 false, nil, ""）。
-func docTreeDatabaseState(box, p string) (bool, map[string]bool, string) {
+func docTreeHasContent(root *ast.Node) bool {
+	for n := root.FirstChild; n != nil; n = n.Next {
+		if n.Type != ast.NodeKramdownBlockIAL && !isEmptyParagraphBlock(n) {
+			return true
+		}
+	}
+	return false
+}
+
+func docTreePageState(box, p string) docTreeDatabaseCacheEntry {
 	fullPath := filepath.Join(util.DataDir, box, p)
 	info, err := os.Stat(fullPath)
 	if err != nil {
-		return false, nil, ""
+		return docTreeDatabaseCacheEntry{}
 	}
 	modTime := info.ModTime().UnixNano()
 	size := info.Size()
@@ -234,46 +242,33 @@ func docTreeDatabaseState(box, p string) (bool, map[string]bool, string) {
 	entry, ok := docTreeDatabaseCache[key]
 	docTreeDatabaseMu.RUnlock()
 	if ok && entry.dataDir == util.DataDir && entry.modTime == modTime && entry.size == size && entry.avMutation == avMutation {
-		return entry.isDatabase, entry.boundRows, entry.rowsDigest
+		return entry
 	}
 
 	tree, _, err := filesys.ReadTreeSnapshot(box, p)
 	if err != nil {
-		return false, nil, ""
+		return docTreeDatabaseCacheEntry{}
 	}
+	entry = docTreeDatabaseCacheEntry{dataDir: util.DataDir, modTime: modTime, size: size, avMutation: avMutation, hasContent: docTreeHasContent(tree.Root)}
 	id := docTreeDatabaseID(tree.Root)
 	if id == "" {
-		putDocTreeDatabaseCache(key, docTreeDatabaseCacheEntry{
-			dataDir:    util.DataDir,
-			modTime:    modTime,
-			size:       size,
-			avMutation: avMutation,
-			isDatabase: false,
-		})
-		return false, nil, ""
+		putDocTreeDatabaseCache(key, entry)
+		return entry
 	}
 	avBoxID := docTreeAVScopeBox(box)
 	view, err := av.ParseAttributeViewForIndexInBox(id, avBoxID)
 	if err != nil || view == nil || view.ID != id || len(view.Views) == 0 {
 		// 加载失败时不隐藏任何子文档，避免数据在界面上消失。
-		return false, nil, ""
+		return entry
 	}
 	rows := docTreeBoundRowsFromAV(view)
 	digest := docTreeRowsDigest(rows)
-	putDocTreeDatabaseCache(key, docTreeDatabaseCacheEntry{
-		dataDir:    util.DataDir,
-		modTime:    modTime,
-		size:       size,
-		avMutation: avMutation,
-		isDatabase: true,
-		avID:       id,
-		boundRows:  rows,
-		rowsDigest: digest,
-	})
+	entry.isDatabase, entry.avID, entry.boundRows, entry.rowsDigest = true, id, rows, digest
+	putDocTreeDatabaseCache(key, entry)
 	docTreeDatabaseMu.Lock()
 	docTreeAVRowDigests[docTreeAVDigestKey(avBoxID, id)] = digest
 	docTreeDatabaseMu.Unlock()
-	return true, rows, digest
+	return entry
 }
 
 func putDocTreeDatabaseCache(key string, entry docTreeDatabaseCacheEntry) {

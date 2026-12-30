@@ -729,7 +729,8 @@ const deleteSelectedPages = async (protyle: IProtyle, elements: Element[], actio
         if (protyle.disabled || protyle.notebookId !== notebookId || protyle.block.rootID !== rootID ||
             protyle.path !== path || !path?.endsWith(`/${rootID}.sy`) || !editor.isConnected ||
             elements.some(element => !editor.contains(element))) return false;
-        const pages = pageBlocks(editor, ids);
+        const pages = pageBlocks(editor, new Set(Array.from(editor.querySelectorAll<HTMLElement>("[data-child-page]"),
+            page => page.dataset.childPage)));
         return [...ids].every(id => elements.includes(pages.get(id)) && pages.get(id)?.dataset.childPage === id);
     };
     pendingPageDeletes.add(protyle);

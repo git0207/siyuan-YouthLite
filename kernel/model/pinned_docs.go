@@ -38,6 +38,7 @@ type PinnedDoc struct {
 	Unavailable                    bool
 	SpecTooNew                     bool
 	IsDatabase                     bool
+	HasContent                     bool
 	ChildrenSortMode               *int
 }
 
@@ -157,8 +158,9 @@ func GetPinnedDocs() (ret []PinnedDoc, err error) {
 		} else {
 			var include func(string) bool
 			if !specTooNew {
-				isDB, rows, _ := docTreeDatabaseState(boxID, bt.Path)
-				doc.IsDatabase = isDB
+				state := docTreePageState(boxID, bt.Path)
+				rows := state.boundRows
+				doc.IsDatabase, doc.HasContent = state.isDatabase, state.hasContent
 				if len(rows) > 0 {
 					include = func(p string) bool {
 						return !rows[util.GetTreeID(p)]

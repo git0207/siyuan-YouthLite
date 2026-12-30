@@ -1,3 +1,4 @@
+import {pageIcon} from "../../emoji/pageIcon";
 import {fileConfigApi} from "../../config/tabs/fileRuntime";
 import {fetchPost} from "../../util/fetch";
 import {getFileTreeIconHTML} from "../../emoji/fileTreeIcon";
@@ -14,6 +15,7 @@ interface IRecentDoc {
     icon: string;
     title: string;
     isDatabase?: boolean;
+    hasContent?: boolean;
 }
 
 const renderRecentDocs = (data: IRecentDoc[], element: HTMLElement, key = "") => {
@@ -21,7 +23,7 @@ const renderRecentDocs = (data: IRecentDoc[], element: HTMLElement, key = "") =>
     data.forEach((item) => {
         if (!key || item.title.toLowerCase().includes(key.toLowerCase())) {
             html += `<li data-node-id="${item.rootID}" class="b3-list-item">
-${getFileTreeIconHTML(item.icon, item.isDatabase ? "database" : "file", "b3-list-item__graphic", true)}
+${getFileTreeIconHTML(item.icon, pageIcon(item), "b3-list-item__graphic", true)}
 <span class="b3-list-item__text">${escapeHtml(item.title)}</span>
 </li>`;
         }

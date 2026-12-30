@@ -128,7 +128,7 @@ func GetBacklinkRefDefs(id, keyword string, containChildren bool, boxID string, 
 		copyFilter.ExcludedRefDefIDs = nil
 		filter = &copyFilter
 	}
-	refs := removeDuplicatedRefs(sql.QueryRefsByDefIDInBox(id, containChildren, boxID))
+	refs := removeDuplicatedRefs(sql.QueryBacklinksInBox(id, containChildren, boxID))
 	var keywords []string
 	if keyword = strings.TrimSpace(keyword); "" != keyword {
 		keywords = strings.Split(keyword, " ")

@@ -7,6 +7,7 @@ package filesys
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 
 	"github.com/siyuan-note/siyuan/kernel/cache"
 	"github.com/siyuan-note/siyuan/kernel/treenode"
@@ -16,13 +17,42 @@ import (
 var OnDocumentTreeDatabaseWrite func(box, documentPath string, before, after []byte) bool
 
 // OnDocumentTreeStructureReload 由 model 层注入，在文档多维表页面身份变化落盘后刷新文档树。
-var OnDocumentTreeStructureReload func()
+var OnDocumentTreeStructureReload func(box, documentPath string)
+
+type docTreeWriteInfo struct {
+	Properties map[string]string
+	Children   []struct {
+		Type     string
+		Children []struct{ Type, Data string }
+	}
+}
+
+func (info *docTreeWriteInfo) hasContent() bool {
+	for _, block := range info.Children {
+		if block.Type == "NodeKramdownBlockIAL" {
+			continue
+		}
+		if block.Type != "NodeParagraph" {
+			return true
+		}
+		for _, child := range block.Children {
+			switch child.Type {
+			case "NodeText":
+				if strings.TrimSpace(strings.ReplaceAll(child.Data, "\u200b", "")) != "" {
+					return true
+				}
+			case "NodeSoftBreak", "NodeBr":
+			default:
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // 已认证的磁盘属性决定排序依赖，正文和图标等不影响顺序的修改保留已有目录快照。
 func beginDocumentTreeWrite(box, documentPath string, before, after []byte, sizeChanged bool) func() {
-	var previous, next struct {
-		Properties map[string]string
-	}
+	var previous, next docTreeWriteInfo
 	if json.Unmarshal(before, &previous) != nil || json.Unmarshal(after, &next) != nil ||
 		previous.Properties == nil || next.Properties == nil {
 		return cache.BeginDocTreeMutation(box)
@@ -38,13 +68,13 @@ func beginDocumentTreeWrite(box, documentPath string, before, after []byte, size
 		Structure: changed("custom-hidden") || changed("custom-sy-subdoc-sort-mode") || databaseChanged,
 	}
 	finish := cache.BeginDocTreeDocumentMutation(box, documentPath, change)
-	if !databaseChanged {
+	if !databaseChanged && previous.hasContent() == next.hasContent() {
 		return finish
 	}
 	return func() {
 		finish()
 		if OnDocumentTreeStructureReload != nil {
-			OnDocumentTreeStructureReload()
+			OnDocumentTreeStructureReload(box, documentPath)
 		}
 	}
 }

@@ -37,6 +37,7 @@ type BlockInfo struct {
 	IAL          map[string]string `json:"ial"`
 	Icon         string            `json:"icon"`
 	IsDatabase   bool              `json:"isDatabase,omitempty"`
+	HasContent   bool              `json:"hasContent,omitempty"`
 	AttrViews    []*AttrView       `json:"attrViews"`
 }
 
@@ -161,7 +162,8 @@ func getDocInfoByTree(blockID string, tree *parse.Tree) (ret *BlockInfo) {
 	if icon, ok := util.FilterIconValue(tree.Root.IALAttr("icon")); ok {
 		ret.Icon = icon
 	}
-	ret.IsDatabase, _, _ = docTreeDatabaseState(tree.Box, tree.Path)
+	state := docTreePageState(tree.Box, tree.Path)
+	ret.IsDatabase, ret.HasContent = state.isDatabase, state.hasContent
 	return
 }
 
@@ -277,7 +279,8 @@ func GetDocsInfo(blockIDs []string, queryRefCount bool, queryAv bool) (rets []*B
 		if icon, ok := util.FilterIconValue(tree.Root.IALAttr("icon")); ok {
 			ret.Icon = icon
 		}
-		ret.IsDatabase, _, _ = docTreeDatabaseState(tree.Box, tree.Path)
+		state := docTreePageState(tree.Box, tree.Path)
+		ret.IsDatabase, ret.HasContent = state.isDatabase, state.hasContent
 
 		rets = append(rets, ret)
 

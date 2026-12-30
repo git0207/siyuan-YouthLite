@@ -43,7 +43,7 @@ const browserCases = async (sources: string[], css: string, languages: Record<st
     const api = load(sources[3], {
         "../config/tabs/fileRuntime": {},
         "../util/fetch": {fetchPost: (_url: string, _data: unknown, callback: (data: unknown) => void) => callback({data: []})},
-        "../emoji/fileTreeIcon": {}, "../constants": {Constants: constants}, "../util/escape": {},
+        "../emoji/pageIcon": {pageIcon: () => "file"}, "../emoji/fileTreeIcon": {}, "../constants": {Constants: constants}, "../util/escape": {},
         "../util/functions": {isWindow: () => detached}, "../protyle/util/compatibility": {updateHotkeyTip: () => ""},
         "../layout/getAll": {getAllDocks: (): unknown[] => []}, "../layout/dock/hotkey": {}, "../dialog": dialog,
         "../protyle/util/hasClosest": closest, "../protyle/ui/hideElements": {},

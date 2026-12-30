@@ -1,9 +1,10 @@
-export interface HomeDoc {
+import {pageSVG, type PageState} from "../../emoji/pageIcon";
+
+export interface HomeDoc extends PageState {
     id: string;
     title: string;
     box: string;
     hpath: string;
-    isDatabase?: boolean;
 }
 
 const commonTitles = ["备忘录", "随写", "记账", "账本", "绩效", "绩效合计", "收支统计"];
@@ -15,32 +16,21 @@ OR (content GLOB '[12][0-9][0-9][0-9]*'
 AND lower(replace(substr(content, 5), ' ', '')) IN ('年','年record','年记录','年记账','年账本','年收支')))
 ORDER BY content DESC, box, hpath, id LIMIT 128`;
 
-export const resolveHomeDocIcon = (defaultIcon: string, isDatabase?: boolean) =>
-    isDatabase ? "iconTablePage" : defaultIcon;
+export const resolveHomeDocIcon = (defaultIcon: string, isDatabase?: boolean, hasContent?: boolean) =>
+    !isDatabase && hasContent === undefined ? defaultIcon : pageSVG({isDatabase, hasContent});
 
 export const applyHomeDatabaseFlags = (
     docs: HomeDoc[],
-    infos?: ReadonlyArray<{id?: string, rootID?: string, isDatabase?: boolean}>,
+    infos?: ReadonlyArray<PageState & {id?: string, rootID?: string}>,
 ): HomeDoc[] => {
-    if (!infos?.length) {
-        return docs;
+    const states = new Map<string, PageState>();
+    for (const info of infos || []) {
+        if (!info) continue;
+        const state = {isDatabase: info.isDatabase, hasContent: !!info.hasContent || info.subFileCount > 0};
+        if (info.id) states.set(info.id, state);
+        if (info.rootID) states.set(info.rootID, state);
     }
-    const databaseIDs = new Set<string>();
-    for (const info of infos) {
-        if (!info?.isDatabase) {
-            continue;
-        }
-        if (info.id) {
-            databaseIDs.add(info.id);
-        }
-        if (info.rootID) {
-            databaseIDs.add(info.rootID);
-        }
-    }
-    if (!databaseIDs.size) {
-        return docs;
-    }
-    return docs.map(doc => databaseIDs.has(doc.id) ? {...doc, isDatabase: true} : doc);
+    return docs.map(doc => states.has(doc.id) ? {...doc, ...states.get(doc.id)} : doc);
 };
 
 export const splitHomeDocs = (docs: HomeDoc[]) => {

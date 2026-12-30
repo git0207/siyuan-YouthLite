@@ -15,7 +15,7 @@ func QueryBacklinkRefDefsInBox(blockIDs []string, boxID string) (ret map[string]
 		for i, id := range batch {
 			args[i] = id
 		}
-		rows, queryErr := queryForBox(boxID, "SELECT DISTINCT block_id, def_block_id FROM refs WHERE block_id IN ("+
+		rows, queryErr := queryForBox(boxID, "SELECT DISTINCT block_id, def_block_id FROM "+backlinkRefs+" WHERE block_id IN ("+
 			strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+")", args...)
 		if nil != queryErr {
 			return nil, queryErr

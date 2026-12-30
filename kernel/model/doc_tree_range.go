@@ -231,9 +231,9 @@ func newDocTreeQuery(ctx context.Context, notebook, parentID string, access DocT
 	query.refSort = mode == util.SortModeRefCountASC || mode == util.SortModeRefCountDESC
 	var rowsDigest string
 	if !access.Published && parentID != "" {
-		if isDB, rows, digest := docTreeDatabaseState(notebook, query.listPath); isDB && len(rows) > 0 {
-			query.boundRows = rows
-			rowsDigest = digest
+		if state := docTreePageState(notebook, query.listPath); len(state.boundRows) > 0 {
+			query.boundRows = state.boundRows
+			rowsDigest = state.rowsDigest
 		}
 	}
 	var avMutation uint64
@@ -397,9 +397,7 @@ func (query *docTreeQuery) collect(ctx context.Context) (*cache.DocTreeOrder, er
 			} else {
 				var rows map[string]bool
 				if !query.access.Published && !specTooNew {
-					if isDB, bound, _ := docTreeDatabaseState(query.box.ID, p); isDB && len(bound) > 0 {
-						rows = bound
-					}
+					rows = docTreePageState(query.box.ID, p).boundRows
 				}
 				file.SubFileCount, err = query.childCount(ctx, p, rows)
 				if err != nil {
@@ -560,11 +558,8 @@ func ListDocTreeRange(ctx context.Context, notebook, parentID string, offset, li
 				file.SubFileCount, cached = order.ChildCount(result.Offset + index)
 				var rows map[string]bool
 				if !access.Published && !file.SpecTooNew {
-					isDB, bound, _ := docTreeDatabaseState(notebook, file.Path)
-					file.IsDatabase = isDB
-					if isDB && len(bound) > 0 {
-						rows = bound
-					}
+					state := docTreePageState(notebook, file.Path)
+					file.IsDatabase, file.HasContent, rows = state.isDatabase, state.hasContent, state.boundRows
 				}
 				if !cached || len(rows) > 0 {
 					file.SubFileCount, err = query.childCount(ctx, file.Path, rows)

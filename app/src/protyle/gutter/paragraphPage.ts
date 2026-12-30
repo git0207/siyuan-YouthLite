@@ -2,7 +2,7 @@ import {Constants} from "../../constants";
 import {showMessage} from "../../dialog/message";
 import {createdDocumentID, documentCreateRequest} from "../../util/documentCreate";
 import {fetchSyncPost} from "../../util/fetch";
-import {pageReference} from "../header/pageReference";
+import {childPageAttribute, pageReference} from "../header/pageReference";
 import {waitForPendingTransactions} from "../util/transactionQueue";
 import {updateTransaction} from "../wysiwyg/transaction";
 
@@ -56,6 +56,7 @@ export const paragraphPageItem = (protyle: IProtyle, block: Element): IMenu | un
                     return;
                 }
                 const oldHTML = block.outerHTML;
+                block.setAttribute(childPageAttribute, id + ":" + child);
                 editable.replaceChildren(pageReference(child, title));
                 updateTransaction(protyle, block, oldHTML);
                 protyle.title?.refreshChildren();

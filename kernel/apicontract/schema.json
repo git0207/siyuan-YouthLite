@@ -27256,6 +27256,9 @@
             }
           ]
         },
+        "hasContent": {
+          "type": "boolean"
+        },
         "ial": {
           "anyOf": [
             {
@@ -30486,6 +30489,9 @@
         },
         "hSize": {
           "type": "string"
+        },
+        "hasContent": {
+          "type": "boolean"
         },
         "icon": {
           "type": "string"
@@ -48004,6 +48010,9 @@
         "hSize": {
           "type": "string"
         },
+        "hasContent": {
+          "type": "boolean"
+        },
         "icon": {
           "type": "string"
         },
@@ -48733,6 +48742,9 @@
       "properties": {
         "closedAt": {
           "type": "integer"
+        },
+        "hasContent": {
+          "type": "boolean"
         },
         "icon": {
           "type": "string"

@@ -284,6 +284,41 @@ func QueryBoundBlockAVIDs(blockIDs, rootIDs []string) (ret map[string][]string, 
 	return
 }
 
+// 只筛选展示查询。底层 refs 仍保存导航入口，供动态锚文本更新和文档移动使用。
+// 旧版没有来源标记，仅兼容与目标同秒创建或同秒批量生成的直属子页独占段落。
+const backlinkRefs = `(SELECT r.* FROM refs r WHERE CASE
+    WHEN r.type = 'textmark' AND r.def_block_id = r.def_block_root_id
+         AND instr(r.markdown, '((' || r.def_block_id || ' ' || char(39)) = 1
+    THEN NOT EXISTS (
+        SELECT 1 FROM blocks p JOIN blocks child ON child.id = r.def_block_id AND child.box = p.box
+        WHERE p.id = r.block_id AND p.root_id = r.root_id AND p.box = r.box
+          AND p.type = 'p' AND child.type = 'd' AND p.markdown = r.markdown
+          AND child.path = substr(p.path,1,length(p.path)-3) || '/' || child.id || '.sy'
+          AND (instr(p.ial, ' custom-sy-child-page="' || p.id || ':' || child.id || '"') > 0
+               OR (instr(p.ial, ' custom-sy-child-page=') = 0 AND p.parent_id = p.root_id
+                   AND (substr(p.id,1,14) = substr(child.id,1,14) OR ` + legacyChildBatch + `)
+                   AND NOT ` + competingChildEntry + `))
+    ) ELSE 1 END) AS refs`
+
+const legacyChildBatch = `EXISTS (
+    SELECT DISTINCT target.id FROM blocks peer CROSS JOIN blocks target ON target.id = substr(peer.markdown,3,22)
+    WHERE peer.id >= substr(p.id,1,14) || '-' AND peer.id < substr(p.id,1,14) || '.'
+      AND peer.root_id = p.root_id AND peer.parent_id = peer.root_id AND peer.type = 'p'
+      AND peer.markdown GLOB '((??????????????-??????? ''*''))'
+      AND target.type = 'd' AND target.box = p.box
+      AND target.path = substr(p.path,1,length(p.path)-3) || '/' || target.id || '.sy'
+      AND instr(peer.ial,' custom-sy-child-page=') = 0
+    LIMIT 1 OFFSET 2
+)`
+
+const competingChildEntry = `EXISTS (
+    SELECT 1 FROM refs other JOIN blocks q ON q.id = other.block_id
+    WHERE other.def_block_id = child.id AND other.root_id = p.root_id AND other.block_id <> p.id
+      AND q.markdown = other.markdown AND instr(other.markdown, '((' || child.id || ' ' || char(39)) = 1
+      AND (instr(q.ial, ' custom-sy-child-page="' || q.id || ':' || child.id || '"') > 0
+           OR (instr(q.ial,' custom-sy-child-page=') = 0 AND substr(q.id,1,14) = substr(p.id,1,14)))
+)`
+
 func QueryRootBlockRefCounts(ids []string) (ret map[string]int) {
 	ret = map[string]int{}
 	if nil == db || len(ids) == 0 {
@@ -296,7 +331,7 @@ func QueryRootBlockRefCounts(ids []string) (ret map[string]int) {
 		for i, id := range batch {
 			args[i] = id
 		}
-		stmt := "SELECT def_block_root_id, COUNT(DISTINCT block_id) FROM refs WHERE def_block_root_id IN (" +
+		stmt := "SELECT def_block_root_id, COUNT(DISTINCT block_id) FROM " + backlinkRefs + " WHERE def_block_root_id IN (" +
 			strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",") + ") GROUP BY def_block_root_id"
 
 		for _, boxID := range boxIDs {
@@ -621,7 +656,7 @@ func QueryRefsByDefID(defBlockID string, containChildren bool) (ret []*Ref) {
 	var rows *sql.Rows
 	var err error
 	if containChildren {
-		rows, err = query(queryRefsByDefIDWithChildren, defBlockID)
+		rows, err = query(refsWithChildren("refs"), defBlockID)
 	} else {
 		rows, err = query("SELECT * FROM refs WHERE def_block_id = ?", defBlockID)
 	}
@@ -637,12 +672,14 @@ func QueryRefsByDefID(defBlockID string, containChildren bool) (ret []*Ref) {
 	return
 }
 
-const queryRefsByDefIDWithChildren = `WITH RECURSIVE child_ids(id) AS (
+func refsWithChildren(source string) string {
+	return `WITH RECURSIVE child_ids(id) AS (
 	SELECT ?
 	UNION
 	SELECT blocks.id FROM blocks JOIN child_ids ON blocks.parent_id = child_ids.id
 )
-SELECT refs.* FROM refs JOIN child_ids ON refs.def_block_id = child_ids.id`
+SELECT refs.* FROM ` + source + ` JOIN child_ids ON refs.def_block_id = child_ids.id`
+}
 
 func DefRefs(condition string, limit int) (ret []map[*Block]*Block) {
 	ret = []map[*Block]*Block{}

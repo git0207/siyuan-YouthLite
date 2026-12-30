@@ -117,7 +117,7 @@ const browserCases = async (sources: Record<string, string>) => {
     }};
     modules["../../constants"] = {Constants: {}};
     const {Title} = load(sources.editorTitle);
-    const title = Object.assign(Object.create(Title.prototype), {protyle, summary: "Summary", sourceRequest: 0,
+    const title = Object.assign(Object.create(Title.prototype), {protyle, summary: "Summary", sourceRequest: 0, childIDs: new Set(), childRequest: 0,
         element: document.createElement("div")});
     protyle.title = title;
     title.element.dataset.nodeId = "document";

@@ -16,10 +16,10 @@ func TestQueryBacklinkRefDefsInBox(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer globalDB.Close()
-	if _, err = globalDB.Exec("CREATE TABLE refs (block_id TEXT, def_block_id TEXT)"); nil != err {
+	if _, err = globalDB.Exec("CREATE TABLE blocks (id, root_id, parent_id, box, path, type, markdown, ial); CREATE TABLE refs (block_id TEXT, def_block_id TEXT, type, def_block_root_id, root_id, markdown, box)"); nil != err {
 		t.Fatal(err)
 	}
-	if _, err = globalDB.Exec("INSERT INTO refs VALUES ('a', 'global')"); nil != err {
+	if _, err = globalDB.Exec("INSERT INTO refs (block_id,def_block_id) VALUES ('a', 'global')"); nil != err {
 		t.Fatal(err)
 	}
 	previousDB, previousEncrypted := db, IsEncryptedBoxFn

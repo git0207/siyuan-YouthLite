@@ -21,10 +21,10 @@ func TestQueryRootBlockRefCounts(t *testing.T) {
 	previous := db
 	db = global
 	defer func() { db = previous }()
-	if _, err = global.Exec("CREATE TABLE refs (def_block_root_id TEXT, block_id TEXT)"); err != nil {
+	if _, err = global.Exec("CREATE TABLE blocks (id, root_id, parent_id, box, path, type, markdown, ial); CREATE TABLE refs (def_block_root_id TEXT, block_id TEXT, type, def_block_id, root_id, markdown, box)"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = global.Exec("INSERT INTO refs VALUES ('target', 'one'), ('target', 'one'), ('other', 'two')"); err != nil {
+	if _, err = global.Exec("INSERT INTO refs (def_block_root_id,block_id) VALUES ('target', 'one'), ('target', 'one'), ('other', 'two')"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = encrypted.Exec("INSERT INTO refs (def_block_root_id, block_id) VALUES ('target', 'three'), ('last', 'four')"); err != nil {

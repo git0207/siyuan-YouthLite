@@ -1,3 +1,4 @@
+import {pageIcon} from "../../emoji/pageIcon";
 import {escapeHtmlTextAndAttr} from "../../util/escape";
 import {handleFlashcardV2Badge, renderFlashcardV2Badge} from "../../card/flashcardV2Badge";
 import type {BlockQueryRequestInput} from "../../types/api";
@@ -81,7 +82,7 @@ export class Title {
                 if (!files || !current()) return;
                 this.childIDs = new Set(files.map(file => file.id));
                 const editor = this.protyle.wysiwyg.element;
-                const databaseIDs = new Set(files.filter(file => file.isDatabase).map(file => file.id));
+                const icons = new Map(files.map(file => [file.id, pageIcon(file)]));
                 let last: Map<string, HTMLElement>;
                 const render = () => {
                     if (!current()) return;
@@ -92,10 +93,12 @@ export class Title {
                     editor.querySelectorAll("[data-child-page]").forEach(el => {
                         el.removeAttribute("data-child-page");
                         el.removeAttribute("data-child-database");
+                        el.removeAttribute("data-child-empty");
                     });
                     pages.forEach((el, id) => {
                         el.dataset.childPage = id;
-                        if (databaseIDs.has(id)) el.dataset.childDatabase = "true";
+                        if (icons.get(id) === "file") el.dataset.childEmpty = "true";
+                        if (icons.get(id) === "database") el.dataset.childDatabase = "true";
                     });
                 };
                 render();
@@ -105,7 +108,7 @@ export class Title {
                             record.target.parentElement?.closest("[data-child-page], [data-type=NodeParagraph]")?.querySelector('[data-type="block-ref"]'))) render();
                     });
                     this.childObserver.observe(editor, {childList: true, subtree: true, characterData: true,
-                        attributes: true, attributeFilter: ["data-id", "data-subtype", "data-type"]});
+                        attributes: true, attributeFilter: ["data-id", "data-subtype", "data-type", "custom-sy-child-page"]});
                 }
             } catch (error) {
                 if (current()) console.error(error);

@@ -50,6 +50,7 @@ type File struct {
 	TitleRevision    string `json:"titleRevision,omitempty"`
 	SpecTooNew       bool   `json:"specTooNew,omitempty"` // 源版本高于当前版本，标题等属性仅来自占位读取
 	IsDatabase       bool   `json:"isDatabase,omitempty"` // 独立多维表页面标记，用于文档树展示独立图标并隐藏绑定记录子文档
+	HasContent       bool   `json:"hasContent,omitempty"`
 	Icon             string `json:"icon"`
 	Name1            string `json:"name1"` // 命名，即 ial["name"]
 	Alias            string `json:"alias"`
@@ -709,6 +710,10 @@ func ListDocTree(boxID, listPath string, sortMode int, flashcard, showHidden boo
 	}
 	for _, doc := range ret {
 		box.hydrateDocTreeFile(doc)
+		if !showHidden && !doc.SpecTooNew {
+			state := docTreePageState(boxID, doc.Path)
+			doc.IsDatabase, doc.HasContent = state.isDatabase, state.hasContent
+		}
 		if !sortBySubDocCount {
 			dir := strings.TrimSuffix(doc.Path, ".sy")
 			if _, hasChildren := directories[dir]; hasChildren {
@@ -2570,7 +2575,8 @@ func removeDoc(box *Box, p string, luteEngine *lute.Lute) (ret *parse.Tree, err 
 	diagnostic.Stage("notify document deletion")
 	evt := util.NewCmdResult("removeDoc", 0, util.PushModeBroadcast)
 	evt.Data = map[string]any{
-		"ids": removeIDs,
+		"ids":      removeIDs,
+		"parentID": util.GetTreeID(dir),
 	}
 	util.PushEvent(evt)
 	task.AppendTask(task.DatabaseIndex, removeDoc0, ret)

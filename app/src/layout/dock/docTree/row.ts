@@ -1,3 +1,4 @@
+import {pageIcon} from "../../../emoji/pageIcon";
 import type {IDocTreeItem} from "./types";
 import {setDocTreeRowItem} from "./rowData";
 import {escapeHtml, escapeHtmlTextAndAttr, escapeTooltipTextAttr} from "../../../util/escape";
@@ -31,7 +32,7 @@ export const renderDocTreeRowHTML = (item: IDocTreeItem, options: IDocTreeRowOpt
     const icon = root ? notebook?.icon : file?.icon;
     // 源版本高于当前客户端支持的文档只能占位显示，不能打开、拖拽或参与保存。
     const specTooNew = !root && !closed && !!file?.specTooNew;
-    const defaultIcon = closed && encrypted ? "lock" : root ? "notebook" : file?.isDatabase ? "database" : hasChildren ? "folder" : "file";
+    const defaultIcon = closed && encrypted ? "lock" : root ? "notebook" : pageIcon(file, item.subFileCount);
     const iconExpands = !root && !pinned && !mobile && config.fileTree.docIconClickMode === 1;
     const iconChanges = !mobile && (root || !config.fileTree.docIconClickMode);
     const actionClasses = !mobile && !pinned ? `${iconExpands && hasChildren && !publish ? " file-tree__item--icon-expand" : ""}${
@@ -57,7 +58,7 @@ export const renderDocTreeRowHTML = (item: IDocTreeItem, options: IDocTreeRowOpt
     const count = file?.count > 0 && !pinned ? `<span class="${!mobile ? "popover__block b3-tooltips b3-tooltips__nw " : ""}counter"${!mobile ? ` aria-label="${language.ref}"` : ""}>${file.count}</span>` : "";
     const title = root ? escapeHtml(item.name) : getDocDisplayName(item.name, file?.titleEmpty, true);
     const unlockLabel = unlockEntry ? escapeHtmlTextAndAttr(language.unlockEncryptedNotebook.replace("${x}", () => item.name)) : "";
-    return `<li class="b3-list-item file-tree__row${!mobile ? " b3-list-item--hide-action" : ""}${specTooNew ? " file-tree__row--spec-too-new" : ""}${actionClasses}" data-type="${type}" data-node-id="${nodeID}" data-tree-key="${escapeHtmlTextAndAttr(item.occurrenceKey)}"${specTooNew ? ' data-spec-too-new="true" aria-disabled="true"' : ""} draggable="${!mobile && !closed && !item.unavailable && !specTooNew && !config.readonly && (!root || config.fileTree.sort === 6)}" style="--file-tree-depth:${item.depth}"${getFileTreeDefaultIconAttr(closed && encrypted ? "" : icon, defaultIcon)}${item.unavailable && (!unlockEntry || config.readonly) ? ' aria-disabled="true"' : ""}${unlockLabel ? ` aria-label="${unlockLabel}"` : ""}>
+    return `<li class="b3-list-item file-tree__row${!mobile ? " b3-list-item--hide-action" : ""}${specTooNew ? " file-tree__row--spec-too-new" : ""}${actionClasses}" data-type="${type}" data-node-id="${nodeID}" data-tree-key="${escapeHtmlTextAndAttr(item.occurrenceKey)}"${file?.hasContent ? ' data-has-content="true"' : ""}${file?.isDatabase ? ' data-database="true"' : ""}${specTooNew ? ' data-spec-too-new="true" aria-disabled="true"' : ""} draggable="${!mobile && !closed && !item.unavailable && !specTooNew && !config.readonly && (!root || config.fileTree.sort === 6)}" style="--file-tree-depth:${item.depth}"${getFileTreeDefaultIconAttr(closed && encrypted ? "" : icon, defaultIcon)}${item.unavailable && (!unlockEntry || config.readonly) ? ' aria-disabled="true"' : ""}${unlockLabel ? ` aria-label="${unlockLabel}"` : ""}>
     <span ${pinned ? 'data-pin-toggle="true" ' : ""}class="b3-list-item__toggle${!mobile ? " b3-list-item__toggle--hl" : ""}${closed || (!root || boxDoc) && !hasChildren ? " fn__hidden" : ""}"><svg class="b3-list-item__arrow"><use xlink:href="#iconRight"></use></svg></span>
     ${iconHTML}${switchHTML}
     <span class="b3-list-item__text${!mobile || pinned ? " ariaLabel" : ""}" data-delay="200" data-position="parentE" data-tooltip-encoding="none"${tooltip ? ` aria-label="${tooltip}"` : ""}>${title}${item.unavailable && !unlockEntry ? ` (${language.closeNotebook})` : ""}</span>

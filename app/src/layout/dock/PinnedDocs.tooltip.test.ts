@@ -37,6 +37,7 @@ const browserCases = async (sources: Record<string, string>) => {
     const tooltip = load("tooltip") as typeof import("../../dialog/tooltip");
     const iconHelper = load("fileTreeIcon");
     iconHelper.getFileTreeIconHTML = () => "";
+    load("pageIcon");
     load("rowData");
     const rowRenderer = load("row") as typeof import("./docTree/row");
     const Pinned = load("PinnedDocs") as unknown as {PinnedDocs: {prototype: object}};
@@ -153,7 +154,7 @@ test("pinned roots and children show the same complete escaped tooltip as ordina
     for (const file of ["util/escape", "util/pathName", "util/fileTreeTooltip", "util/hoverInput", "dialog/tooltip", "layout/dock/PinnedDocs"]) {
         sources[file.split("/").pop()] = compile(readFileSync(`src/${file}.ts`, "utf8"));
     }
-    for (const file of ["layout/dock/docTree/row", "layout/dock/docTree/rowData", "emoji/fileTreeIcon"]) {
+    for (const file of ["layout/dock/docTree/row", "layout/dock/docTree/rowData", "emoji/fileTreeIcon", "emoji/pageIcon"]) {
         sources[file.split("/").pop()] = compile(readFileSync(`src/${file}.ts`, "utf8"));
     }
     const temporary = mkdtempSync(path.join(tmpdir(), "siyuan-pinned-tooltip-test-"));

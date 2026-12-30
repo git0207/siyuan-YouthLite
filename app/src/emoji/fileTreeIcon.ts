@@ -63,9 +63,10 @@ const resolveDefaultIcon = (liElement: HTMLElement): TFileTreeDefaultIcon => {
     if (liElement.dataset.defaultIcon === "lock") {
         return "lock";
     }
-    if (liElement.dataset.defaultIcon === "database") {
+    if (liElement.dataset.defaultIcon === "database" || liElement.dataset.database) {
         return "database";
     }
+    if (liElement.dataset.hasContent) return "folder";
     const toggleElement = Array.from(liElement.children).find((item) =>
         item.classList.contains("b3-list-item__toggle"));
     return toggleElement?.classList.contains("fn__hidden") ? "file" : "folder";

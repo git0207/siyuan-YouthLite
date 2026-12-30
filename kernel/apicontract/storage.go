@@ -99,6 +99,7 @@ type RecentDoc struct {
 	Icon       string `json:"icon,omitempty"`
 	Title      string `json:"title,omitempty"`
 	IsDatabase bool   `json:"isDatabase,omitempty"`
+	HasContent bool   `json:"hasContent,omitempty"`
 	ViewedAt   int64  `json:"viewedAt,omitempty"`
 	ClosedAt   int64  `json:"closedAt,omitempty"`
 	OpenAt     int64  `json:"openAt,omitempty"`

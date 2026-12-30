@@ -23,7 +23,7 @@ const harness = () => {
         require: createMockRequire({
             "../../config/tabs/fileRuntime": {fileConfigApi: {patch: async () => {}}},
             "../../util/fetch": {fetchPost: (url: string, data: any, receive: (response: any) => void) => requests.push({url, data, receive})},
-            "../../emoji/fileTreeIcon": {getFileTreeIconHTML: () => ""},
+            "../../emoji/pageIcon": require("../../emoji/pageIcon"), "../../emoji/fileTreeIcon": {getFileTreeIconHTML: () => ""},
             "../../constants": {Constants: {}},
             "../../util/escape": {escapeHtml: (text: string) => text},
             "../../protyle/util/hasClosest": {},

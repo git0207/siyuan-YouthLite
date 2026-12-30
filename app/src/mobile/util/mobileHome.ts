@@ -21,7 +21,7 @@ const page = (id: string, title: string, path = "", icon = "", isDatabase = fals
 const section = (label: string, docs: HomeDoc[], icon: string) => docs.length ?
     `<h3>${label}</h3><div class="mobile-home__grid">${docs.map(doc =>
         page(doc.id, doc.title, getNotebookName(doc.box) + doc.hpath.slice(0, doc.hpath.lastIndexOf("/")),
-            resolveHomeDocIcon(icon, doc.isDatabase), Boolean(doc.isDatabase))).join("")}</div>` : "";
+            resolveHomeDocIcon(icon, doc.isDatabase, doc.hasContent), Boolean(doc.isDatabase))).join("")}</div>` : "";
 
 const loadDirectories = async (target: HTMLElement) => {
     try {
@@ -62,8 +62,8 @@ const loadRecent = async (target: HTMLElement) => {
         if (response?.code !== 0) {
             throw new Error();
         }
-        target.innerHTML = (response.data || []).slice(0, 5).map((doc: {rootID: string, title?: string, isDatabase?: boolean}) =>
-            page(doc.rootID, doc.title, "", resolveHomeDocIcon("iconFile", doc.isDatabase), Boolean(doc.isDatabase))).join("");
+        target.innerHTML = (response.data || []).slice(0, 5).map((doc: {rootID: string, title?: string, isDatabase?: boolean, hasContent?: boolean}) =>
+            page(doc.rootID, doc.title, "", resolveHomeDocIcon("iconFile", doc.isDatabase, !!doc.hasContent), Boolean(doc.isDatabase))).join("");
         if (!target.childElementCount) {
             target.textContent = "还没有最近打开的页面";
         }

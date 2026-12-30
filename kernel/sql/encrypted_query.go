@@ -123,16 +123,19 @@ func GetBlocksInBoxContext(ctx context.Context, ids []string, boxID string) (ret
 // QueryRefsByDefIDInBox 按 defBlockID 在指定 box 的 db 里查引用列表。
 // containChildren 为 true 时递归查询定义块及其所有子块，与 QueryRefsByDefID 保持一致。
 func QueryRefsByDefIDInBox(defBlockID string, containChildren bool, boxID string) (ret []*Ref) {
-	var sqlStmt string
-	var args []any
+	return queryRefsByDefIDInBox(defBlockID, containChildren, boxID, "refs")
+}
+
+func QueryBacklinksInBox(defBlockID string, containChildren bool, boxID string) []*Ref {
+	return queryRefsByDefIDInBox(defBlockID, containChildren, boxID, backlinkRefs)
+}
+
+func queryRefsByDefIDInBox(defBlockID string, containChildren bool, boxID, source string) (ret []*Ref) {
+	sqlStmt := "SELECT * FROM " + source + " WHERE def_block_id = ?"
 	if containChildren {
-		sqlStmt = queryRefsByDefIDWithChildren
-		args = []any{defBlockID}
-	} else {
-		sqlStmt = "SELECT * FROM refs WHERE def_block_id = ?"
-		args = []any{defBlockID}
+		sqlStmt = refsWithChildren(source)
 	}
-	rows, err := queryForBox(boxID, sqlStmt, args...)
+	rows, err := queryForBox(boxID, sqlStmt, defBlockID)
 	if err != nil {
 		logging.LogErrorf("sql query [%s] failed: %s", sqlStmt, err)
 		return
@@ -256,7 +259,7 @@ func QueryAttributeViewRefDefIDsByBlockIDsInBox(blockIDs []string, boxID string)
 // QueryRootChildrenRefCountInBox 按 defRootID 在指定 box 的 db 里查询根文档下各块的引用计数。
 func QueryRootChildrenRefCountInBox(defRootID, boxID string) (ret map[string]int) {
 	ret = map[string]int{}
-	sqlStmt := "SELECT def_block_id, COUNT(*) AS ref_cnt FROM refs WHERE def_block_root_id = ? GROUP BY def_block_id"
+	sqlStmt := "SELECT def_block_id, COUNT(*) AS ref_cnt FROM " + backlinkRefs + " WHERE def_block_root_id = ? GROUP BY def_block_id"
 	rows, err := queryForBox(boxID, sqlStmt, defRootID)
 	if err != nil {
 		logging.LogErrorf("sql query [%s] failed: %s", sqlStmt, err)
@@ -333,7 +336,7 @@ func QueryRefCountInBoxContext(ctx context.Context, defIDs []string, boxID strin
 		return
 	}
 	ids := "('" + strings.Join(defIDs, "','") + "')"
-	rows, err := queryForBoxContext(ctx, boxID, "SELECT def_block_id, COUNT(*) AS ref_cnt FROM refs WHERE def_block_id IN "+ids+" GROUP BY def_block_id")
+	rows, err := queryForBoxContext(ctx, boxID, "SELECT def_block_id, COUNT(*) AS ref_cnt FROM "+backlinkRefs+" WHERE def_block_id IN "+ids+" GROUP BY def_block_id")
 	if err != nil {
 		if ctx.Err() == nil {
 			logging.LogErrorf("sql query failed: %s", err)
@@ -578,7 +581,7 @@ func QueryBlockAliasesInBox(rootID, boxID string) (ret []string) {
 
 // QueryRefsByDefIDRefIDInBox 按 defBlockID+refBlockID 在指定 box 的 db 里查引用。
 func QueryRefsByDefIDRefIDInBox(defBlockID, refBlockID, boxID string) (ret []*Ref) {
-	stmt := "SELECT * FROM refs WHERE def_block_id = ? AND block_id = ?"
+	stmt := "SELECT * FROM " + backlinkRefs + " WHERE def_block_id = ? AND block_id = ?"
 	rows, err := queryForBox(boxID, stmt, defBlockID, refBlockID)
 	if err != nil {
 		logging.LogErrorf("sql query failed: %s", err)
@@ -647,7 +650,7 @@ func buildRefsRecentOrderBy(recentDefBlockIDs []string) (ret string, args []any)
 // QueryChildRefDefIDsByRootDefIDInBox 按 rootDefID 查子引用定义，按 boxID 路由。
 func QueryChildRefDefIDsByRootDefIDInBox(rootDefID, boxID string) (ret map[string][]string) {
 	ret = map[string][]string{}
-	rows, err := queryForBox(boxID, "SELECT block_id, def_block_id FROM refs WHERE def_block_root_id = ?", rootDefID)
+	rows, err := queryForBox(boxID, "SELECT block_id, def_block_id FROM "+backlinkRefs+" WHERE def_block_root_id = ?", rootDefID)
 	if err != nil {
 		logging.LogErrorf("sql query failed: %s", err)
 		return
@@ -670,7 +673,7 @@ func QueryChildRefDefIDsByRootDefIDInBox(rootDefID, boxID string) (ret map[strin
 
 // QueryChildDefIDsByRootDefIDInBox 按定义文档根 ID 查询存在引用的子定义块，按 boxID 路由。
 func QueryChildDefIDsByRootDefIDInBox(rootDefID, boxID string) (ret []string) {
-	rows, err := queryForBox(boxID, "SELECT DISTINCT(def_block_id) FROM refs WHERE def_block_root_id = ?", rootDefID)
+	rows, err := queryForBox(boxID, "SELECT DISTINCT(def_block_id) FROM "+backlinkRefs+" WHERE def_block_root_id = ?", rootDefID)
 	if err != nil {
 		logging.LogErrorf("sql query failed: %s", err)
 		return
@@ -693,9 +696,9 @@ func QueryRefIDsByDefIDInBox(defID string, containChildren bool, boxID string) (
 	var rows *sql.Rows
 	var err error
 	if containChildren {
-		rows, err = queryForBox(boxID, "SELECT DISTINCT block_id FROM refs WHERE def_block_root_id = ?", defID)
+		rows, err = queryForBox(boxID, "SELECT DISTINCT block_id FROM "+backlinkRefs+" WHERE def_block_root_id = ?", defID)
 	} else {
-		rows, err = queryForBox(boxID, "SELECT DISTINCT block_id FROM refs WHERE def_block_id = ?", defID)
+		rows, err = queryForBox(boxID, "SELECT DISTINCT block_id FROM "+backlinkRefs+" WHERE def_block_id = ?", defID)
 	}
 	if err != nil {
 		logging.LogErrorf("sql query failed: %s", err)

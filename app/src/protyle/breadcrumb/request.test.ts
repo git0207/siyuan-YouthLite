@@ -19,6 +19,7 @@ const fixture = () => {
         exports,
         window: {siyuan: {config: {editor}}},
         require: () => ({
+            canCreateMobileSubDoc: require("./mobileParentNav").canCreateMobileSubDoc,
             waitForPendingTransactions: () => pending,
             isBreadcrumbNotebookAvailable: () => true,
             refreshUndoButtons: (): void => undefined,

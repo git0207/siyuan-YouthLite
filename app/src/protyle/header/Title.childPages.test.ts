@@ -15,6 +15,8 @@ for (const mobile of [false, true]) {
             compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2021},
         }).outputText;
         const page = {dataset: {} as DOMStringMap};
+        const text = {dataset: {} as DOMStringMap};
+        const parent = {dataset: {} as DOMStringMap};
         const table = {dataset: {} as DOMStringMap};
         const timers: Array<() => Promise<void>> = [];
         const moduleExports: {Title?: {prototype: any}} = {};
@@ -25,12 +27,13 @@ for (const mobile of [false, true]) {
             MutationObserver: class { observe() {} },
             require: (name: string) => {
                 if (name === "../../layout/dock/docTree/dataSource") {
-                    return {docTreeDataSource: {range: async () => ({files: [{id: "body"}, {id: "ledger", isDatabase: true}]})}};
+                    return {docTreeDataSource: {range: async () => ({files: [{id: "body"}, {id: "text", hasContent: true}, {id: "parent", subFileCount: 1}, {id: "ledger", isDatabase: true}]})}};
                 }
+                if (name.endsWith("/pageIcon")) return require("../../emoji/pageIcon");
                 if (name === "./childDocs") {
                     return {
                         listChildDocs: async (read: (offset: number) => Promise<any>) => (await read(0)).files,
-                        pageBlocks: (_editor: unknown, ids: Set<string>) => ids.has("body") ? new Map([["body", page], ["ledger", table]]) : new Map(),
+                        pageBlocks: (_editor: unknown, ids: Set<string>) => ids.has("body") ? new Map([["body", page], ["text", text], ["parent", parent], ["ledger", table]]) : new Map(),
                     };
                 }
                 return {};
@@ -50,6 +53,10 @@ for (const mobile of [false, true]) {
         await timers[0]();
         assert.equal(page.dataset.childPage, "body");
         assert.equal(page.dataset.childDatabase, undefined);
+        assert.equal(page.dataset.childEmpty, "true");
+        assert.equal(text.dataset.childEmpty, undefined);
+        assert.equal(parent.dataset.childEmpty, undefined);
+        assert.equal(table.dataset.childEmpty, undefined);
         assert.equal(table.dataset.childPage, "ledger");
         assert.equal(table.dataset.childDatabase, "true");
     });

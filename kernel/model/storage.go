@@ -302,6 +302,7 @@ type RecentDoc struct {
 	Icon       string `json:"icon,omitempty"`
 	Title      string `json:"title,omitempty"`
 	IsDatabase bool   `json:"isDatabase,omitempty"`
+	HasContent bool   `json:"hasContent,omitempty"`
 	ViewedAt   int64  `json:"viewedAt,omitempty"` // 浏览时间字段
 	ClosedAt   int64  `json:"closedAt,omitempty"` // 关闭时间字段
 	OpenAt     int64  `json:"openAt,omitempty"`   // 文档第一次从文档树加载到页签的时间
@@ -571,7 +572,7 @@ func getRecentDocs(sortBy string) (ret []*RecentDoc, err error) {
 			}
 		}
 		if bt := bts[rootID]; bt != nil {
-			doc.IsDatabase, _, _ = docTreeDatabaseState(bt.BoxID, bt.Path)
+			doc.IsDatabase, doc.HasContent = recentPageFlags(bt.BoxID, bt.Path)
 		}
 		ret = append(ret, doc)
 	}
@@ -631,12 +632,13 @@ func getRecentDocs(sortBy string) (ret []*RecentDoc, err error) {
 			}
 			// 获取文档标题
 			title := documentTitleText(bt.BoxID, bt.RootID)
-			isDatabase, _, _ := docTreeDatabaseState(bt.BoxID, bt.Path)
+			isDatabase, hasContent := recentPageFlags(bt.BoxID, bt.Path)
 			doc := &RecentDoc{
 				RootID:     sqlBlock.ID,
 				Icon:       icon,
 				Title:      title,
 				IsDatabase: isDatabase,
+				HasContent: hasContent,
 			}
 			ret = append(ret, doc)
 		}
@@ -1003,4 +1005,16 @@ func getOutlineDocs() (ret []*OutlineDoc, err error) {
 		return
 	}
 	return
+}
+
+func recentPageFlags(boxID, p string) (bool, bool) {
+	state := docTreePageState(boxID, p)
+	if state.hasContent {
+		return state.isDatabase, true
+	}
+	if box := Conf.Box(boxID); box != nil {
+		count, _ := visibleDocCount(boxID, strings.TrimSuffix(p, ".sy"), box.docIAL, nil)
+		return state.isDatabase, count > 0
+	}
+	return state.isDatabase, false
 }

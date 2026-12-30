@@ -315,3 +315,73 @@ func TestGlobalBacklinkLargeDataset(t *testing.T) {
 	t.Logf("%d references / %d documents: initial=%s, %d cached pages=%s, 16 contexts=%s, snapshot=%d bytes",
 		total, documents, initialDuration, total/GlobalBacklinkPageSize, pagesDuration, time.Since(started), globalBacklinkSnapshots.values[token].bytes)
 }
+
+func TestChildPageBacklink(t *testing.T) {
+	fixture := setupStructureTransactionTest(t)
+	setupFoldTransactionDatabase(t, fixture)
+	Conf.Search.Store(conf.NewSearch())
+	parent, err := LoadTreeByBlockID(fixture.sourceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := ast.NewNodeID()
+	child := treenode.NewTree(parent.Box, strings.TrimSuffix(parent.Path, ".sy")+"/"+id+".sy", "/Parent/Child", "Child")
+	if _, err = filesys.WriteTree(child); err != nil {
+		t.Fatal(err)
+	}
+	treenode.UpsertBlockTree(child)
+	sql.IndexTreeQueue(child)
+	sql.FlushQueue()
+	entry := ast.NewNodeID()
+	manual := "20261010000000-manual1"
+	add := func(block string, auto bool) {
+		p := treenode.NewParagraph(block)
+		if auto {
+			p.SetIALAttr("custom-sy-child-page", block+":"+id)
+		}
+		p.AppendChild(&ast.Node{Type: ast.NodeTextMark, TextMarkType: "block-ref", TextMarkBlockRefID: id, TextMarkBlockRefSubtype: "d", TextMarkTextContent: "Child"})
+		parent.Root.AppendChild(p)
+		if _, err = filesys.WriteTree(parent); err != nil {
+			t.Fatal(err)
+		}
+		treenode.UpsertBlockTree(parent)
+		sql.IndexTreeQueue(parent)
+		sql.UpdateRefsTreeQueue(parent)
+		sql.FlushQueue()
+	}
+	check := func(want int) {
+		t.Helper()
+		raw := sql.QueryRefsByDefIDInBox(id, false, parent.Box)
+		if len(raw) != want+1 {
+			t.Fatalf("raw refs: %+v", raw)
+		}
+		if count := sql.QueryRootBlockRefCounts([]string{id})[id]; count != want {
+			t.Fatalf("tree count=%d, expected %d, raw=%+v", count, want, *raw[0])
+		}
+		counts, e := sql.QueryDocTreeRefCounts([]string{id}, []string{""}, nil)
+		if e != nil || counts[id] != want {
+			t.Fatalf("range count=%v, %v", counts, e)
+		}
+		info, e := GetDocInfo(id)
+		if e != nil || info == nil || info.RefCount != want {
+			t.Fatalf("info: %+v %v", info, e)
+		}
+		for _, include := range []bool{true, false} {
+			list := sql.QueryBacklinksInBox(id, include, parent.Box)
+			if len(list) != want || want == 1 && list[0].BlockID != manual {
+				t.Fatalf("backlink list=%+v", list)
+			}
+		}
+		refs, e := collectGlobalBacklinks(GlobalBacklinkQuery{ID: id}, func(string) bool { return true })
+		if e != nil || len(refs) != want {
+			t.Fatalf("global backlinks=%v, %v", refs, e)
+		}
+		if len(sql.GetRefsCacheByDefIDInBox(id, parent.Box)) != want+1 {
+			t.Fatal("entry lost from dynamic anchor cache")
+		}
+	}
+	add(entry, true)
+	check(0)
+	add(manual, false)
+	check(1)
+}

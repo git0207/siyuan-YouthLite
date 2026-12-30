@@ -160,7 +160,7 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	}
 
 	dbFile := findRootFile(dbDocID)
-	if !dbFile.IsDatabase || dbFile.Icon != "" || dbFile.SubFileCount != 0 {
+	if !dbFile.HasContent || !dbFile.IsDatabase || dbFile.Icon != "" || dbFile.SubFileCount != 0 {
 		t.Fatalf("database page root entry mismatch: %+v", dbFile)
 	}
 
@@ -199,7 +199,7 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if children.Total != 1 || len(children.Files) != 1 || children.Files[0].ID != normalChildID {
+	if children.Total != 1 || len(children.Files) != 1 || children.Files[0].ID != normalChildID || children.Files[0].HasContent {
 		t.Fatalf("expected only normal child visible, got %+v", children.Files)
 	}
 
@@ -211,13 +211,13 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pinned) != 1 || pinned[0].ID != dbDocID || !pinned[0].IsDatabase || pinned[0].SubFileCount != 1 {
+	if len(pinned) != 1 || pinned[0].ID != dbDocID || !pinned[0].IsDatabase || !pinned[0].HasContent || pinned[0].SubFileCount != 1 {
 		t.Fatalf("pinned database doc mismatch: %+v", pinned)
 	}
 
 	// 3.1 GetDocsInfo 与 GetRecentDocs 同样返回独立多维表标记，供聚合首页与最近文档区分图标
 	docsInfo := GetDocsInfo([]string{dbDocID, normalChildID}, false, false)
-	if len(docsInfo) != 2 || docsInfo[0].ID != dbDocID || !docsInfo[0].IsDatabase || docsInfo[1].ID != normalChildID || docsInfo[1].IsDatabase {
+	if len(docsInfo) != 2 || docsInfo[0].ID != dbDocID || !docsInfo[0].IsDatabase || !docsInfo[0].HasContent || docsInfo[1].HasContent || docsInfo[1].ID != normalChildID || docsInfo[1].IsDatabase {
 		t.Fatalf("GetDocsInfo database flags mismatch: %+v", docsInfo)
 	}
 	if err := UpdateRecentDocViewTime(dbDocID); err != nil {
@@ -233,6 +233,9 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	recentFlags := map[string]bool{}
 	for _, doc := range recentDocs {
 		recentFlags[doc.RootID] = doc.IsDatabase
+		if doc.HasContent != (doc.RootID == dbDocID) {
+			t.Fatalf("recent content mismatch: %+v", doc)
+		}
 	}
 	if !recentFlags[dbDocID] || recentFlags[normalChildID] {
 		t.Fatalf("GetRecentDocs database flags mismatch: %+v", recentDocs)
@@ -283,4 +286,79 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	if dbFile.IsDatabase || dbFile.SubFileCount != 2 {
 		t.Fatalf("corrupted database should fail open and keep all docs visible: %+v", dbFile)
 	}
+}
+
+func TestDocTreePageContent(t *testing.T) {
+	root := &ast.Node{Type: ast.NodeDocument}
+	root.SetIALAttr("title", "title")
+	para := &ast.Node{Type: ast.NodeParagraph}
+	root.AppendChild(para)
+	root.AppendChild(&ast.Node{Type: ast.NodeParagraph})
+	para.AppendChild(&ast.Node{Type: ast.NodeText, Tokens: []byte(" \u200b\n")})
+	para.AppendChild(&ast.Node{Type: ast.NodeBr})
+	if docTreeHasContent(root) {
+		t.Fatal("title and blank lines counted as content")
+	}
+	for _, n := range []*ast.Node{{Type: ast.NodeText, Tokens: []byte("note")}, {Type: ast.NodeImage}, {Type: ast.NodeTextMark, TextMarkType: "block-ref"}} {
+		para.AppendChild(n)
+		if !docTreeHasContent(root) {
+			t.Fatal(n.Type)
+		}
+		n.Unlink()
+	}
+	for _, typ := range []ast.NodeType{ast.NodeTable, ast.NodeAttributeView, ast.NodeCodeBlock, ast.NodeList} {
+		n := &ast.Node{Type: typ}
+		root.AppendChild(n)
+		if !docTreeHasContent(root) {
+			t.Fatal(typ)
+		}
+		n.Unlink()
+	}
+}
+
+func TestDocTreePageContentTransitions(t *testing.T) {
+	fixture := setupFileOperationTest(t)
+	box := fixture.box.ID
+	const id = "20260718080005-content"
+	tree := treenode.NewTree(box, "/"+id+".sy", "/Title", "Title")
+	original := filesys.OnDocumentTreeStructureReload
+	t.Cleanup(func() { filesys.OnDocumentTreeStructureReload = original })
+	changes := 0
+	filesys.OnDocumentTreeStructureReload = func(b, p string) {
+		if b == box && p == tree.Path {
+			changes++
+		}
+		original(b, p)
+	}
+	check := func(want bool, events int) {
+		t.Helper()
+		if _, err := filesys.WriteTree(tree); err != nil {
+			t.Fatal(err)
+		}
+		treenode.UpsertBlockTree(tree)
+		page, err := ListDocTreeRange(context.Background(), box, "", 0, 50, "", DocTreeAccess{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range page.Files {
+			if file.ID != id {
+				continue
+			}
+			if file.HasContent != want || file.SubFileCount != 0 || changes != events {
+				t.Fatalf("content=%v children=%d events=%d want=%v/%d", file.HasContent, file.SubFileCount, changes, want, events)
+			}
+			return
+		}
+		t.Fatal("missing page")
+	}
+	check(false, 0)
+	para := &ast.Node{Type: ast.NodeParagraph, ID: "20260718080006-paragra"}
+	text := &ast.Node{Type: ast.NodeText, Tokens: []byte("first")}
+	para.AppendChild(text)
+	tree.Root.AppendChild(para)
+	check(true, 1)
+	text.Tokens = []byte("second")
+	check(true, 1)
+	para.Unlink()
+	check(false, 2)
 }

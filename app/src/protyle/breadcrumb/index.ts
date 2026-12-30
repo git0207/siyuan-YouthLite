@@ -1,3 +1,4 @@
+import {pageSVG} from "../../emoji/pageIcon";
 import {toggleMenu} from "../../menus/menuToggle";
 import type {FileTreeGetDocRequestInput} from "../../types/api";
 import type {BlockBreadcrumbRequestInput, BlockQueryRequestInput, TreeStatRequestInput} from "../../types/api";
@@ -546,7 +547,7 @@ ${protyle.options?.render?.title && !window.siyuan.config.readonly && !window.si
         const files = data.files || [];
         const items: IMenu[] = files.filter(Boolean).map(file => ({
             id: file.id,
-            icon: file.subFileCount > 0 ? "iconFolder" : "iconFile",
+            icon: pageSVG(file),
             iconHTML: getBreadcrumbCustomIcon(file.icon, "b3-menu__icon protyle-breadcrumb__graphic"),
             label: getDocDisplayName(file.name, file.titleEmpty, true),
             current: currentPathIDs.has(file.id),

@@ -29,7 +29,7 @@ const fixture = (mobile = false) => {
     const exports: any = {};
     const navigations: any[] = [];
     runInNewContext(breadcrumbSource, {exports, window, console, require: () => ({
-        ...dependencies, ...paths, getBreadcrumbCustomIcon: (): undefined => undefined, isMobile: () => mobile,
+        ...dependencies, ...paths, ...require("../../emoji/pageIcon"), getBreadcrumbCustomIcon: (): undefined => undefined, isMobile: () => mobile,
         getDocDisplayName: (name: string, empty: boolean) => empty ? "Untitled" : escape.escapeHtmlTextAndAttr(name),
         openFileById: (options: any) => navigations.push(options),
         openMobileFileById: (_app: unknown, id: string) => navigations.push({id}),
@@ -117,6 +117,8 @@ for (const mobile of [false, true]) {
         assert.equal(f.requests[0].data.parentID, "");
         assert.equal(items[0].label, "&lt;mark&gt;/same.sy");
         assert.equal(items[0].current, true);
+        assert.equal(items[0].icon, "iconFileText");
+        assert.equal(items[1].icon, "iconFile");
         assert.equal(items[1].label, "Untitled");
         assert.equal(items[2].label, "Load more");
         assert.equal(typeof items[0].click, mobile ? "undefined" : "function");
