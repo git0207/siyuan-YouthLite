@@ -33,7 +33,7 @@ const listChildren = async (notebook: string, path: string) => {
 };
 
 export const openBatchCreateSubDocDialog = async (protyle: IProtyle) => {
-    if (window.siyuan.config.readonly || !protyle.notebookId || !protyle.block?.rootID ||
+    if (window.siyuan.config.readonly || window.siyuan.isPublish || !protyle.notebookId || !protyle.block?.rootID ||
         !protyle.path?.endsWith(`/${protyle.block.rootID}.sy`)) {
         return;
     }

@@ -299,7 +299,7 @@ for (const mobile of [false, true]) {
         assert.deepEqual(items.map(item => item.id), [
             ...(mobile ? ["openInNewTab", "separator_open"] : []),
             "openDocument", "newSiblingDoc", "separator_1", "copy", "move", "addToDatabase", "delete",
-            ...(mobile ? [] : ["deleteAllSubDocs"]), "separator_2",
+            "deleteAllSubDocs", "separator_2",
             "rename", "attr", "pinDoc", "sort", "riffCard", "search", "replace", "separator_3", "openBy", "fileHistory",
             "import", "export", "separator_pluginTop", "plugin",
         ]);

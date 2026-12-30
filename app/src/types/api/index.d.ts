@@ -1190,7 +1190,7 @@ export type DocHistorySnapshotsData = { "histories": Array<DocHistorySnapshotEnt
 
 export type DocHistorySnapshotsRequestInput = { "created": Array<string>; "id": string; "op"?: string; };
 
-export type DocInfo = { "attrViews": Array<DocAttrView | null> | null; "ial": Record<string, string> | null; "icon": string; "id": string; "name": string; "refCount": number; "refIDs": Array<string> | null; "rootID": string; "subFileCount": number; };
+export type DocInfo = { "attrViews": Array<DocAttrView | null> | null; "ial": Record<string, string> | null; "icon": string; "id": string; "isDatabase"?: boolean; "name": string; "refCount": number; "refIDs": Array<string> | null; "rootID": string; "subFileCount": number; };
 
 export type DocOrdersRequestInput = { "id": string; };
 
@@ -2258,7 +2258,7 @@ export type QuickFlashcardSourcesData = { "action": "created" | "removed"; "card
 
 export type ReadDirectoryRequestInput = { "path": string; };
 
-export type RecentDoc = { "closedAt"?: number; "icon"?: string; "openAt"?: number; "rootID": string; "title"?: string; "viewedAt"?: number; };
+export type RecentDoc = { "closedAt"?: number; "icon"?: string; "isDatabase"?: boolean; "openAt"?: number; "rootID": string; "title"?: string; "viewedAt"?: number; };
 
 export type RecentDocUpdateRequestInput = { "rootID"?: string | null; };
 

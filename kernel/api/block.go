@@ -1068,7 +1068,7 @@ func docInfoContract(info *model.BlockInfo) *apicontract.DocInfo {
 			}
 		}
 	}
-	return &apicontract.DocInfo{ID: info.ID, RootID: info.RootID, Name: info.Name, RefCount: info.RefCount, SubFileCount: info.SubFileCount, RefIDs: info.RefIDs, IAL: info.IAL, Icon: info.Icon, AttrViews: views}
+	return &apicontract.DocInfo{ID: info.ID, RootID: info.RootID, Name: info.Name, RefCount: info.RefCount, SubFileCount: info.SubFileCount, RefIDs: info.RefIDs, IAL: info.IAL, Icon: info.Icon, IsDatabase: info.IsDatabase, AttrViews: views}
 }
 
 func docInfoContracts(values []*model.BlockInfo) []*apicontract.DocInfo {

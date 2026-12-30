@@ -13,6 +13,7 @@ interface IRecentDoc {
     rootID: string;
     icon: string;
     title: string;
+    isDatabase?: boolean;
 }
 
 const renderRecentDocs = (data: IRecentDoc[], element: HTMLElement, key = "") => {
@@ -20,7 +21,7 @@ const renderRecentDocs = (data: IRecentDoc[], element: HTMLElement, key = "") =>
     data.forEach((item) => {
         if (!key || item.title.toLowerCase().includes(key.toLowerCase())) {
             html += `<li data-node-id="${item.rootID}" class="b3-list-item">
-${getFileTreeIconHTML(item.icon, "file", "b3-list-item__graphic", true)}
+${getFileTreeIconHTML(item.icon, item.isDatabase ? "database" : "file", "b3-list-item__graphic", true)}
 <span class="b3-list-item__text">${escapeHtml(item.title)}</span>
 </li>`;
         }

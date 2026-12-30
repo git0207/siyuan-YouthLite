@@ -10,17 +10,18 @@ import {openMobileFileById} from "../editor";
 import {popSearch} from "../menu/search";
 import {getRecentDocs} from "../menu/getRecentDocs";
 import {closePanel} from "./closePanel";
-import {homeQuery, splitHomeDocs, type HomeDoc} from "./homeDocs";
+import {applyHomeDatabaseFlags, homeQuery, resolveHomeDocIcon, splitHomeDocs, type HomeDoc} from "./homeDocs";
 
 const action = (name: string, icon: string, label: string) =>
     `<button type="button" data-action="${name}"><svg><use xlink:href="#${icon}"></use></svg>${escapeHtml(label)}</button>`;
 
-const page = (id: string, title: string, path = "", icon = "") =>
-    `<button type="button" data-page="${escapeHtml(id)}">${icon ? `<svg><use xlink:href="#${icon}"></use></svg>` : ""}<span>${escapeHtml(title || "未命名文档")}</span>${path ? `<small>${escapeHtml(path)}</small>` : ""}</button>`;
+const page = (id: string, title: string, path = "", icon = "", isDatabase = false) =>
+    `<button type="button" data-page="${escapeHtml(id)}"${isDatabase ? ' data-database="true"' : ""}>${icon ? `<svg><use xlink:href="#${icon}"></use></svg>` : ""}<span>${escapeHtml(title || "未命名文档")}</span>${path ? `<small>${escapeHtml(path)}</small>` : ""}</button>`;
 
 const section = (label: string, docs: HomeDoc[], icon: string) => docs.length ?
     `<h3>${label}</h3><div class="mobile-home__grid">${docs.map(doc =>
-        page(doc.id, doc.title, getNotebookName(doc.box) + doc.hpath.slice(0, doc.hpath.lastIndexOf("/")), icon)).join("")}</div>` : "";
+        page(doc.id, doc.title, getNotebookName(doc.box) + doc.hpath.slice(0, doc.hpath.lastIndexOf("/")),
+            resolveHomeDocIcon(icon, doc.isDatabase), Boolean(doc.isDatabase))).join("")}</div>` : "";
 
 const loadDirectories = async (target: HTMLElement) => {
     try {
@@ -28,9 +29,24 @@ const loadDirectories = async (target: HTMLElement) => {
         if (response?.code !== 0) {
             throw new Error();
         }
-        const {common, years} = splitHomeDocs((response.data || []).map(row => ({
+        let docs: HomeDoc[] = (response.data || []).map(row => ({
             id: String(row.id), box: String(row.box), title: String(row.title), hpath: String(row.hpath),
-        })));
+        }));
+        if (docs.length) {
+            try {
+                const infoResponse = await fetchSyncPost("/api/block/getDocsInfo", {
+                    ids: docs.map(doc => doc.id),
+                    refCount: false,
+                    av: false,
+                }, undefined, false);
+                if (infoResponse?.code === 0 && Array.isArray(infoResponse.data)) {
+                    docs = applyHomeDatabaseFlags(docs, infoResponse.data);
+                }
+            } catch {
+                // 独立多维表标记查询失败时保留默认图标展示
+            }
+        }
+        const {common, years} = splitHomeDocs(docs);
         target.innerHTML = section("常用页面", common, "iconFile") + section("年度目录", years, "iconCalendar");
         if (!common.length && !years.length) {
             target.textContent = "已有的「备忘录」「随写」和「2026年 record」等页面会显示在这里。";
@@ -46,8 +62,8 @@ const loadRecent = async (target: HTMLElement) => {
         if (response?.code !== 0) {
             throw new Error();
         }
-        target.innerHTML = (response.data || []).slice(0, 5).map((doc: {rootID: string, title?: string}) =>
-            page(doc.rootID, doc.title)).join("");
+        target.innerHTML = (response.data || []).slice(0, 5).map((doc: {rootID: string, title?: string, isDatabase?: boolean}) =>
+            page(doc.rootID, doc.title, "", resolveHomeDocIcon("iconFile", doc.isDatabase), Boolean(doc.isDatabase))).join("");
         if (!target.childElementCount) {
             target.textContent = "还没有最近打开的页面";
         }

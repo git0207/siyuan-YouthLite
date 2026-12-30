@@ -13,6 +13,7 @@ import (
 	"github.com/88250/lute/ast"
 	"github.com/siyuan-note/siyuan/kernel/av"
 	"github.com/siyuan-note/siyuan/kernel/cache"
+	"github.com/siyuan-note/siyuan/kernel/conf"
 	"github.com/siyuan-note/siyuan/kernel/filesys"
 	"github.com/siyuan-note/siyuan/kernel/treenode"
 	"github.com/siyuan-note/siyuan/kernel/util"
@@ -94,6 +95,7 @@ func makeTestDatabaseAV(avID string, boundDocIDs ...string) *av.AttributeView {
 
 func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	fixture := setupFileOperationTest(t)
+	Conf.FileTree.Store(conf.NormalizeFileTree(conf.NewFileTree()))
 	ctx := context.Background()
 	access := DocTreeAccess{}
 
@@ -211,6 +213,29 @@ func TestDocTreeRangeDatabasePageHidingAndTransitions(t *testing.T) {
 	}
 	if len(pinned) != 1 || pinned[0].ID != dbDocID || !pinned[0].IsDatabase || pinned[0].SubFileCount != 1 {
 		t.Fatalf("pinned database doc mismatch: %+v", pinned)
+	}
+
+	// 3.1 GetDocsInfo 与 GetRecentDocs 同样返回独立多维表标记，供聚合首页与最近文档区分图标
+	docsInfo := GetDocsInfo([]string{dbDocID, normalChildID}, false, false)
+	if len(docsInfo) != 2 || docsInfo[0].ID != dbDocID || !docsInfo[0].IsDatabase || docsInfo[1].ID != normalChildID || docsInfo[1].IsDatabase {
+		t.Fatalf("GetDocsInfo database flags mismatch: %+v", docsInfo)
+	}
+	if err := UpdateRecentDocViewTime(dbDocID); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateRecentDocViewTime(normalChildID); err != nil {
+		t.Fatal(err)
+	}
+	recentDocs, err := GetRecentDocs("viewedAt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	recentFlags := map[string]bool{}
+	for _, doc := range recentDocs {
+		recentFlags[doc.RootID] = doc.IsDatabase
+	}
+	if !recentFlags[dbDocID] || recentFlags[normalChildID] {
+		t.Fatalf("GetRecentDocs database flags mismatch: %+v", recentDocs)
 	}
 
 	// 4. 多维表清空所有记录 / 解除绑定：仍保留 IsDatabase=true，原记录子文档恢复文档树可见

@@ -95,10 +95,11 @@ type RecentDocsRequest struct {
 	SortBy string `json:"sortBy" api:"optional,nullable"`
 }
 type RecentDoc struct {
-	RootID   string `json:"rootID"`
-	Icon     string `json:"icon,omitempty"`
-	Title    string `json:"title,omitempty"`
-	ViewedAt int64  `json:"viewedAt,omitempty"`
-	ClosedAt int64  `json:"closedAt,omitempty"`
-	OpenAt   int64  `json:"openAt,omitempty"`
+	RootID     string `json:"rootID"`
+	Icon       string `json:"icon,omitempty"`
+	Title      string `json:"title,omitempty"`
+	IsDatabase bool   `json:"isDatabase,omitempty"`
+	ViewedAt   int64  `json:"viewedAt,omitempty"`
+	ClosedAt   int64  `json:"closedAt,omitempty"`
+	OpenAt     int64  `json:"openAt,omitempty"`
 }

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {homeQuery, splitHomeDocs} from "./homeDocs";
+import {applyHomeDatabaseFlags, homeQuery, resolveHomeDocIcon, splitHomeDocs} from "./homeDocs";
 
 test("home lists existing annual directories, not month, day or paragraph matches", () => {
     const db = new DatabaseSync(":memory:");
@@ -21,4 +21,26 @@ test("home lists existing annual directories, not month, day or paragraph matche
 
 test("empty workspace does not generate placeholder documents", () => {
     assert.deepEqual(splitHomeDocs([]), {common: [], years: []});
+});
+
+test("home resolves database page icons independently from normal docs and year directories", () => {
+    assert.equal(resolveHomeDocIcon("iconFile", false), "iconFile");
+    assert.equal(resolveHomeDocIcon("iconCalendar", false), "iconCalendar");
+    assert.equal(resolveHomeDocIcon("iconFile", true), "iconTablePage");
+    assert.equal(resolveHomeDocIcon("iconCalendar", true), "iconTablePage");
+
+    const docs = [
+        {id: "doc-memo", box: "book", title: "备忘录", hpath: "/备忘录"},
+        {id: "doc-perf", box: "book", title: "绩效合计", hpath: "/绩效合计"},
+        {id: "doc-year", box: "book", title: "2026年记账", hpath: "/2026年记账"},
+    ];
+    const flagged = applyHomeDatabaseFlags(docs, [
+        {id: "doc-memo", isDatabase: false},
+        {rootID: "doc-perf", isDatabase: true},
+    ]);
+    assert.deepEqual(flagged.map(doc => ({id: doc.id, isDatabase: Boolean(doc.isDatabase)})), [
+        {id: "doc-memo", isDatabase: false},
+        {id: "doc-perf", isDatabase: true},
+        {id: "doc-year", isDatabase: false},
+    ]);
 });

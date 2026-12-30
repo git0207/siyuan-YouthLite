@@ -16,6 +16,7 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
 
     const opened: any[] = [];
     const created: any[] = [];
+    const batchCreated: any[] = [];
     const docInfoCallbacks: Array<(resp: any) => void> = [];
     let blurred = 0;
 
@@ -60,6 +61,13 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
         closest: (): null => null,
         isEqualNode: (other: any) => other === subDocBtn,
     };
+    const batchSubDocBtn: any = {
+        attrs: {"data-type": "batch-create-sub-doc"} as Record<string, string>,
+        classList: makeClassList(["block__icon"]),
+        getAttribute(k: string) { return this.attrs[k] ?? null; },
+        closest: (): null => null,
+        isEqualNode: (other: any) => other === batchSubDocBtn,
+    };
     const spaceEl: any = {className: "protyle-breadcrumb__space"};
     const mobileMenuBtn: any = {
         attrs: {"data-type": "mobile-menu"} as Record<string, string>,
@@ -78,6 +86,7 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
             if (sel === '[data-type="mobile-menu"]') return mobileMenuBtn;
             if (sel === '[data-type="parent-doc"]') return parentBtn;
             if (sel === '[data-type="new-sub-doc"]') return subDocBtn;
+            if (sel === '[data-type="batch-create-sub-doc"]') return batchSubDocBtn;
             if (sel === ".protyle-breadcrumb__plugin") return {};
             return null;
         },
@@ -89,6 +98,7 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
     mobileMenuBtn.parentElement = container;
     parentBtn.parentElement = container;
     subDocBtn.parentElement = container;
+    batchSubDocBtn.parentElement = container;
 
     const moduleExports: {Breadcrumb?: any} = {};
     runInNewContext(compiled, {
@@ -105,6 +115,7 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
                     exitFocus: "退出聚焦",
                     commandPanel: "命令面板",
                     newSubDoc: "新建子文档",
+                    batchCreateSubDoc: "批量创建子文档",
                     lockEdit: "锁定",
                     gutterTip2: "文档菜单",
                     more: "更多",
@@ -134,6 +145,9 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
             if (name === "../undo/globalUndo") return {refreshUndoButtons: () => {}};
             if (name === "../../util/newFile") {
                 return {newFileInTree: (...args: any[]) => created.push(args)};
+            }
+            if (name === "../header/batchCreateSubDoc") {
+                return {openBatchCreateSubDocDialog: (...args: any[]) => batchCreated.push(args)};
             }
             if (name === "../../mobile/editor") {
                 return {openMobileFileById: (...args: any[]) => opened.push(args)};
@@ -170,6 +184,7 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
     assert.equal(breadcrumb.element.nextElementSibling, spaceEl);
     assert.match(container.innerHTML, /data-type="parent-doc"/);
     assert.match(container.innerHTML, /data-type="new-sub-doc"/);
+    assert.match(container.innerHTML, /data-type="batch-create-sub-doc"/);
 
     // 渲染嵌套子文档：展示返回上级按钮并异步更新父文档名称
     void breadcrumb.render(protyle);
@@ -203,6 +218,17 @@ test("mobile breadcrumb wires parent-doc back button, keeps space sibling, and e
     assert.equal(created.length, 1);
     assert.equal(created[0][1], "nb1");
     assert.equal(created[0][2], "/year2026/month12/day27.sy");
+
+    // 点击批量创建子文档按钮
+    await clickHandler({
+        target: batchSubDocBtn,
+        composedPath: () => [batchSubDocBtn],
+        preventDefault() {},
+        stopPropagation() {},
+    });
+    assert.equal(blurred, 3);
+    assert.equal(batchCreated.length, 1);
+    assert.equal(batchCreated[0][0], protyle);
 
     // 切换到顶层文档：隐藏返回上级按钮
     protyle.path = "/year2026.sy";

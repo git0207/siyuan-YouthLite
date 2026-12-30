@@ -27275,6 +27275,9 @@
         "id": {
           "type": "string"
         },
+        "isDatabase": {
+          "type": "boolean"
+        },
         "name": {
           "type": "string"
         },
@@ -48733,6 +48736,9 @@
         },
         "icon": {
           "type": "string"
+        },
+        "isDatabase": {
+          "type": "boolean"
         },
         "openAt": {
           "type": "integer"

@@ -20,6 +20,7 @@ const renderRecentDocsContent = async (data: {
     rootID: string,
     icon?: string,
     title?: string,
+    isDatabase?: boolean,
     viewedAt?: number,
     closedAt?: number,
     openAt?: number,
@@ -33,7 +34,7 @@ const renderRecentDocsContent = async (data: {
         if (!key || (item.title || "").toLowerCase().includes(key.toLowerCase())) {
             firstRootID = firstRootID || item.rootID;
             tabHtml += `<li data-index="${index}" data-node-id="${item.rootID}" class="b3-list-item${index === 0 ? " b3-list-item--focus" : ""}">
-    ${getFileTreeIconHTML(item.icon, "file", "b3-list-item__graphic", true)}
+    ${getFileTreeIconHTML(item.icon, item.isDatabase ? "database" : "file", "b3-list-item__graphic", true)}
     <span class="b3-list-item__text">${escapeHtml(item.title || "")}</span>
 </li>`;
             index++;

@@ -298,12 +298,13 @@ func setCriteria(criteria []*Criterion) (err error) {
 }
 
 type RecentDoc struct {
-	RootID   string `json:"rootID"`
-	Icon     string `json:"icon,omitempty"`
-	Title    string `json:"title,omitempty"`
-	ViewedAt int64  `json:"viewedAt,omitempty"` // 浏览时间字段
-	ClosedAt int64  `json:"closedAt,omitempty"` // 关闭时间字段
-	OpenAt   int64  `json:"openAt,omitempty"`   // 文档第一次从文档树加载到页签的时间
+	RootID     string `json:"rootID"`
+	Icon       string `json:"icon,omitempty"`
+	Title      string `json:"title,omitempty"`
+	IsDatabase bool   `json:"isDatabase,omitempty"`
+	ViewedAt   int64  `json:"viewedAt,omitempty"` // 浏览时间字段
+	ClosedAt   int64  `json:"closedAt,omitempty"` // 关闭时间字段
+	OpenAt     int64  `json:"openAt,omitempty"`   // 文档第一次从文档树加载到页签的时间
 }
 
 var recentDocLock = sync.Mutex{}
@@ -569,6 +570,9 @@ func getRecentDocs(sortBy string) (ret []*RecentDoc, err error) {
 				}
 			}
 		}
+		if bt := bts[rootID]; bt != nil {
+			doc.IsDatabase, _, _ = docTreeDatabaseState(bt.BoxID, bt.Path)
+		}
 		ret = append(ret, doc)
 	}
 
@@ -627,10 +631,12 @@ func getRecentDocs(sortBy string) (ret []*RecentDoc, err error) {
 			}
 			// 获取文档标题
 			title := documentTitleText(bt.BoxID, bt.RootID)
+			isDatabase, _, _ := docTreeDatabaseState(bt.BoxID, bt.Path)
 			doc := &RecentDoc{
-				RootID: sqlBlock.ID,
-				Icon:   icon,
-				Title:  title,
+				RootID:     sqlBlock.ID,
+				Icon:       icon,
+				Title:      title,
+				IsDatabase: isDatabase,
 			}
 			ret = append(ret, doc)
 		}
