@@ -140,6 +140,8 @@ app.whenReady().then(async () => {
         assert.equal((await run("geometry()")).opacity, "1");
         await insert("日");
         assert.deepEqual(await state(), {...committed, selected: "text", opened: [...committed.opened, ["text", "日"]]});
+        await insert("a");
+        assert.deepEqual(await state(), {...committed, selected: "text", opened: [...committed.opened, ["text", "日"], ["text", "a"]]});
         win.destroy();
         app.exit(0);
     } catch (error) {

@@ -716,7 +716,12 @@ export const avClick = (protyle: IProtyle, event: MouseEvent & { target: HTMLEle
                             resetAVRowSelect(bodyEl, []);
                         });
                         updateHeader(rowElement);
-                        popTextCell(protyle, [target]);
+                        // 正文表格由 mousedown 建立选区，单击只转移键盘焦点。
+                        if (!isMobile() && !getAVRelationHost(blockElement) && event.detail === 1) {
+                            focusBlock(blockElement);
+                        } else {
+                            popTextCell(protyle, [target]);
+                        }
                     }
                 } else {
                     const itemElement = hasClosestByClassName(target, "av__gallery-item");

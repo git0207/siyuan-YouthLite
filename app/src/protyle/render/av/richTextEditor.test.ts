@@ -23,7 +23,6 @@ const createEditorFixture = (settings: {primary?: boolean; mobile?: boolean; cha
     const bodyTarget = {};
     const toolbarTarget = {};
     let content = "initial";
-    let focused = false;
     const saved: IAVCellValue[] = [];
     const createPanel = () => ({
         inert: false,
@@ -50,7 +49,8 @@ const createEditorFixture = (settings: {primary?: boolean; mobile?: boolean; cha
         },
         hintElement: {classList: {contains: () => !settings.hint}},
         getBlockHTML: () => content,
-        focus: () => { focused = true; },
+        focus() {},
+        setPlainText: (text: string) => { content = text; },
         destroy: () => lifecycle.push("destroy"),
     };
     const primaryValues: IAVCellValue[] = settings.primaryValues || [{type: "block", isDetached: true, block: {content: "initial"}}];
@@ -150,12 +150,7 @@ const createEditorFixture = (settings: {primary?: boolean; mobile?: boolean; cha
         require: (name: string) => modules[name] || {},
         document: {
             body: {appendChild: () => {}},
-            execCommand: (command: string, _ui: boolean, text: string) => {
-                if (settings.initialInput && command === "insertText") {
-                    assert.ok(focused);
-                    content += text;
-                    return;
-                }
+            execCommand: (command: string) => {
                 assert.equal(command, "insertLineBreak");
                 lifecycle.push("line-break");
             },
@@ -221,13 +216,13 @@ const createEditorFixture = (settings: {primary?: boolean; mobile?: boolean; cha
 
 [false, true].forEach(primary => describe(`database ${primary ? "primary" : "text"} rich editor lifecycle and keyboard input`, () => {
     const createEditor = (settings: Parameters<typeof createEditorFixture>[0] = {}) => createEditorFixture({...settings, primary});
-    it("adds confirmed input to existing content and saves it with the editor", async () => {
+    it("replaces existing content with confirmed keyboard input", async () => {
         const editor = createEditor({initialInput: "中文"});
         assert.equal(editor.saved.length, 0);
         editor.clickOutside();
         await editor.settle();
         assert.equal(editor.saved.length, 1);
-        assert.equal(primary ? editor.saved[0].block.content : editor.saved[0].text.content, "initial中文");
+        assert.equal(primary ? editor.saved[0].block.content : editor.saved[0].text.content, "中文");
     });
     it("uses the field-specific mobile dialog title", () => {
         const editor = createEditor({mobile: true});

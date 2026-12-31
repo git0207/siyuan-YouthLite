@@ -134,7 +134,7 @@ const checkClicks = async (code: string, mobile: boolean) => {
         Constants: {SIZE_DRAG_THRESHOLD: 5, KEYCODELIST: {32: " ", 45: "Insert"}},
         protyle, isMobile: () => mobile, isOnlyMeta: (event: MouseEvent) => event.ctrlKey || event.metaKey,
         shouldUseNativeTextMenu: () => false, focusSideBlock() {},
-        hasClosestByClassName: closest, hasClosestBlock: closestAV, getAVHost: closestAV,
+        hasClosestByClassName: closest, hasClosestBlock: closestAV, getAVHost: closestAV, getAVRelationHost() {},
         hasClosestByTag: (target: Element, tag: string) => target?.closest(tag),
         hasClosestByAttribute: (target: Element, name: string, value: string) => target.closest(`[${name}="${value}"]`),
         getBlockSelectionModeElement: (): HTMLElement => null, getAVTemplateInteractiveElement: (): HTMLElement => null,
@@ -209,8 +209,8 @@ const checkClicks = async (code: string, mobile: boolean) => {
         await contextResult;
         return event.defaultPrevented;
     };
-    const send = (type: string, target: Element, clientX = 100, clientY = 20) => {
-        target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, clientX, clientY, button: 0}));
+    const send = (type: string, target: Element, clientX = 100, clientY = 20, detail = 1) => {
+        target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, clientX, clientY, button: 0, detail}));
         if (failure) throw failure;
     };
     for (const view of ["table", "list"]) {
@@ -233,23 +233,32 @@ const checkClicks = async (code: string, mobile: boolean) => {
             send("mousedown", target);
             send("mouseup", target);
             send("click", target);
-            check(opened.length === previous + 1 && opened.at(-1) === cell, `${view}/${id}: first click opens the field`);
+            check(opened.length === previous + Number(mobile), `${view}/${id}: only mobile opens on first click`);
+            if (!mobile) {
+                check(cell.classList.contains("av__cell--select") && block.contains(getSelection().anchorNode),
+                    `${view}/${id}: single click selects and takes keyboard focus`);
+            }
             send("mousedown", target);
             send("mouseup", target);
             send("click", target);
-            check(opened.length === previous + 2, `${view}/${id}: selected cells still open`);
+            check(opened.length === previous + 2 * Number(mobile), `${view}/${id}: separate clicks are not double clicks`);
+            send("mousedown", target, 100, 20, 2);
+            send("mouseup", target, 100, 20, 2);
+            send("click", target, 100, 20, 2);
+            const afterDouble = previous + 2 * Number(mobile) + 1;
+            check(opened.length === afterDouble && opened.at(-1) === cell, `${view}/${id}: double click edits the cell`);
             for (const [clientX, clientY] of [[110, 20], [100, 30]]) {
                 send("mousedown", target);
                 send("mousemove", target, clientX, clientY);
                 send("mouseup", target, clientX, clientY);
                 send("click", target, clientX, clientY);
-                check(opened.length === previous + 2 && selected.includes(cell), `${view}/${id}: moving within a cell selects without editing`);
+                check(opened.length === afterDouble && selected.includes(cell), `${view}/${id}: moving within a cell selects without editing`);
             }
             send("mousedown", target);
             send("mousemove", target, 101, 21);
             send("mouseup", target, 102, 21);
             send("click", target, 102, 21);
-            check(opened.length === previous + 3, `${view}/${id}: slight pointer movement still opens the editor`);
+            check(opened.length === afterDouble + Number(mobile), `${view}/${id}: slight pointer movement counts as one click`);
         }
         const start = element.querySelector<HTMLElement>('[data-id="filled"]');
         const end = element.querySelector<HTMLElement>('[data-id="rich"]');
@@ -302,12 +311,12 @@ const checkClicks = async (code: string, mobile: boolean) => {
         send("mousedown", start);
         send("mouseup", start);
         send("click", start);
-        check(opened.length === previous + 1, `${view}: a new click opens after an interrupted drag with no click event`);
+        check(opened.length === previous + Number(mobile), `${view}: a new click works after an interrupted drag`);
         const link = end.querySelector("a");
         send("mousedown", link);
         send("mouseup", link);
         send("click", link);
-        check(navigated.at(-1) === "https://example.com" && opened.length === previous + 1, `${view}: links navigate without editing`);
+        check(navigated.at(-1) === "https://example.com" && opened.length === previous + Number(mobile), `${view}: links navigate without editing`);
         check(await rightClick(start.querySelector("span")) && contextRow === row, `${view}: plain cells open their row menu`);
         check(await rightClick(link) && contextRow === row, `${view}: right-clicking a link opens its row menu`);
         menu.dataset.active = "previous-column-menu";
@@ -320,10 +329,9 @@ const checkClicks = async (code: string, mobile: boolean) => {
             getSelection().removeAllRanges();
             getSelection().addRange(range);
             send("mousedown", start);
-            send("mousemove", start, 110);
-            send("mouseup", start, 110);
-            send("click", start, 110);
-            check(block.contains(getSelection().anchorNode), `${view}: dragging a single cell transfers the native caret into the database`);
+            send("mouseup", start);
+            send("click", start);
+            check(block.contains(getSelection().anchorNode), `${view}: clicking a single cell transfers the native caret into the database`);
             const press = (key: string, options?: KeyboardEventInit) => {
                 const event = new KeyboardEvent("keydown", {key, keyCode: key === " " ? 32 : 13,
                     bubbles: true, cancelable: true, ...options});
@@ -335,7 +343,18 @@ const checkClicks = async (code: string, mobile: boolean) => {
                 check(press(key).defaultPrevented && opened.length === before + 1 && opened.at(-1) === start,
                     `${view}: ${JSON.stringify(key)} ${message}`);
             };
+            const beforeTyping = opened.length;
+            check(!press("a", {keyCode: 65}).defaultPrevented && opened.length === beforeTyping,
+                `${view}: typing waits for the actual input instead of editing the old value`);
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+            send("mousedown", start);
+            send("mousemove", start, 110);
+            send("mouseup", start, 110);
+            send("click", start, 110);
+            check(block.contains(getSelection().anchorNode), `${view}: dragging a single cell transfers the native caret into the database`);
             activate("Enter", "edits the selected cell after calculation row cleanup");
+            activate("F2", "edits the existing value");
             keyboardSelection = {cells: [start, end], focus: {groupID: "", rowID: "row", colID: end.dataset.colId}};
             activate("Enter", "starts range entry at the first editable cell");
             activate(" ", "starts range entry at the first editable cell");

@@ -1,6 +1,6 @@
 import {matchHotKey} from "../../util/hotKey";
 import {deleteRow, insertRows, insertSiblingRow} from "./row";
-import {addDragFill, cellScrollIntoView, popTextCell, updateCellsValue} from "./cell";
+import {addDragFill, cellScrollIntoView, hasAVPrimaryTemplate, popTextCell, updateCellsValue} from "./cell";
 import {avContextmenu} from "./action";
 import {hasClosestByClassName} from "../../util/hasClosest";
 import {Constants} from "../../../constants";
@@ -98,7 +98,8 @@ export const avKeydown = (event: KeyboardEvent, nodeElement: HTMLElement, protyl
         }
     }
     const unmodified = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-    const activateCell = event.key === "Enter" || (unmodified && event.key === " ");
+    const activateCell = event.key === "Enter" || (unmodified && (event.key === " " ||
+        (event.key === "F2" && !isMobile() && cellSelection?.cells.length === 1)));
     if (activateCell && unmodified && cellSelection?.cells.length > 1 &&
         openAVRangeInput(protyle, nodeElement, cell => {
             if (!event.repeat) popTextCell(protyle, [cell]);
@@ -286,6 +287,12 @@ export const avKeydown = (event: KeyboardEvent, nodeElement: HTMLElement, protyl
             return true;
         }
 
+        // 让 beforeinput 和输入法提交事件提供实际字符，避免提前打开富文本编辑器后追加到旧值。
+        if (!isMobile() && cellSelection?.cells.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey &&
+            event.key.length === 1 && (selectCellElement.dataset.dtype === "text" ||
+                (selectCellElement.dataset.dtype === "block" && !hasAVPrimaryTemplate(selectCellElement)))) {
+            return true;
+        }
         if (!Constants.KEYCODELIST[event.keyCode] ||
             (Constants.KEYCODELIST[event.keyCode].length === 1 &&
                 !event.metaKey && !event.ctrlKey &&
