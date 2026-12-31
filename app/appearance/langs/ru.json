@@ -1,4 +1,6 @@
 {
+	"avFillCopy": "Копировать ячейки",
+	"avFillSeries": "Заполнить ряд",
 	"childPageCreatedWithoutLink": "Дочерняя страница создана. Абзац не заменён.",
 	"childPage": "Страница",
 	"deleteAllSubDocs": "Удалить все дочерние документы",

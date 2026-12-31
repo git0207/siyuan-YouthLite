@@ -1968,7 +1968,7 @@ export class WYSIWYG {
                     }
                 };
 
-                documentSelf.onmouseup = () => {
+                documentSelf.onmouseup = (event: MouseEvent) => {
                     documentSelf.onmousemove = null;
                     documentSelf.onmouseup = null;
                     documentSelf.ondragstart = null;
@@ -1978,8 +1978,32 @@ export class WYSIWYG {
                         nodeElement.getAttribute(Constants.CUSTOM_SY_AV_VIEW) === dragFillViewID &&
                         (stableOriginCells.length > 0 ? selectAVDragFillRange(nodeElement, stableOriginCells, lastCellElement) :
                             selectAVCellRange(nodeElement, lastCellElement))) {
-                        dragFillCellsValue(protyle, nodeElement, originData, originCellIds);
-                        restoreAVCellSelection(nodeElement);
+                        if (isMobile()) {
+                            dragFillCellsValue(protyle, nodeElement, originData, originCellIds);
+                            restoreAVCellSelection(nodeElement);
+                            return false;
+                        }
+                        const selection = getAVSelectedCells(nodeElement);
+                        const upwards = stableOriginCells.length > 0 ?
+                            selection[0].rowIndex < stableOriginCells[0].rowIndex :
+                            getPositionByCellElement(lastCellElement).rowIndex < firstCellIndex.rowIndex;
+                        const fill = (series: boolean) => {
+                            if (protyle.disabled || !nodeElement.isConnected || nodeElement.dataset.avId !== dragFillAVID ||
+                                nodeElement.getAttribute(Constants.CUSTOM_SY_AV_VIEW) !== dragFillViewID ||
+                                (selection.length && getAVSelectedCells(nodeElement) !== selection)) return;
+                            dragFillCellsValue(protyle, nodeElement, originData, originCellIds,
+                                series ? (upwards ? "up" : "down") : undefined);
+                            restoreAVCellSelection(nodeElement);
+                        };
+                        toggleMenu({
+                            target: nodeElement,
+                            toggle: false,
+                            build: menu => {
+                                menu.append(new MenuItem({label: window.siyuan.languages.avFillCopy, click: () => fill(false)}).element);
+                                menu.append(new MenuItem({label: window.siyuan.languages.avFillSeries, click: () => fill(true)}).element);
+                            },
+                            show: menu => menu.popup({x: event.clientX, y: event.clientY + 6}),
+                        });
                     }
                     return false;
                 };

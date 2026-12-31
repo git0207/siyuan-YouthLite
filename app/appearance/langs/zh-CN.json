@@ -1,4 +1,6 @@
 {
+	"avFillCopy": "复制填充",
+	"avFillSeries": "序列填充",
 	"childPageCreatedWithoutLink": "子页面已创建，原段落未替换。请在文档树中查看。",
 	"childPage": "页面",
 	"deleteAllSubDocs": "删除全部子文档",

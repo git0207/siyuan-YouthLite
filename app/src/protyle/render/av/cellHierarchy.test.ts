@@ -6,6 +6,7 @@ import {runInNewContext} from "node:vm";
 import * as ts from "typescript";
 import {isAVReadonlyType} from "./capabilities";
 import {createAVDragFillOperation, genAVDragFillValue} from "./dragFillValue";
+import {createAVFillSeries} from "./fillSeries";
 import {cloneAVCellValueSnapshot, createAVStableTextCell} from "./cellValue";
 import {getAVHostBlockID} from "./host";
 import dayjs from "dayjs";
@@ -64,6 +65,40 @@ test("drag filling a first field retains hierarchy controls and the normal undo 
     const undo = transactions[0][1][0];
     assert.equal(undo.action, "updateAttrViewCell");
     if (undo.action === "updateAttrViewCell") assert.equal(undo.data.text.content, "Before");
+});
+
+test("date and number series share one undo transaction and keep target IDs", () => {
+    const date = (day: number): IAVCellValue => ({type: "date", keyID: "date",
+        date: {content: new Date(2024, 1, day).getTime(), isNotEmpty: true, isNotTime: true}});
+    const number = (content: number): IAVCellValue => ({type: "number", keyID: "amount", number: {content, isNotEmpty: true}});
+    const rows = {a: [date(27), number(2)], b: [number(5), date(28)]};
+    const targets = ["x", "y"].flatMap(rowID => [number(0), date(1)].map(value => ({
+        rowID, colID: value.keyID, column: {type: value.type}, cell: {id: rowID + value.keyID, value},
+    })));
+    const node = {dataset: {avId: "database", nodeId: "carrier"}, getAttribute: () => "20261101000000",
+        querySelector: (): null => null};
+    const transactions: IOperation[][][] = [];
+    const fill = load("cell.ts", "dragFillCellsValue", {
+        getAVSelectedCells: () => targets, getAVData: () => ({view: {}}), canEditAVHost: () => true,
+        resolveAVSelectedCell: (_data: unknown, selected: unknown) => selected, createAVFillSeries,
+        cloneAVCellValueSnapshot, createAVDragFillOperation, genAVDragFillValue, isAVReadonlyType, getAVHostBlockID, dayjs,
+        updateAVSelectedCellValue() {}, focusBlock() {}, updateAVCachedCellValue() {}, updateAttrViewCellInOtherElements() {},
+        transaction: (_protyle: IProtyle, redo: IOperation[], undo: IOperation[]) => transactions.push([redo, undo]),
+    });
+    fill({}, node, rows, [], "down");
+    fill({}, node, rows, [], "up");
+    fill({}, node, rows, []);
+    assert.equal(transactions.length, 3);
+    const contents = (ops: IOperation[]) => Array.from(ops).flatMap(op => op.action === "updateAttrViewCell" ?
+        [[op.id, op.data.number?.content ?? op.data.date.content]] : []);
+    assert.deepEqual(contents(transactions[0][0]), [["xamount", 8], ["xdate", date(29).date.content],
+        ["yamount", 11], ["ydate", date(30).date.content]]);
+    assert.deepEqual(contents(transactions[0][1]), [["xamount", 0], ["xdate", date(1).date.content],
+        ["yamount", 0], ["ydate", date(1).date.content]]);
+    assert.deepEqual(contents(transactions[1][0]), [["xamount", -4], ["xdate", date(25).date.content],
+        ["yamount", -1], ["ydate", date(26).date.content]]);
+    assert.deepEqual(contents(transactions[2][0]), [["xamount", 2], ["xdate", date(27).date.content],
+        ["yamount", 5], ["ydate", date(28).date.content]]);
 });
 
 for (const stable of [false, true]) {

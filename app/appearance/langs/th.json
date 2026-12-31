@@ -1,4 +1,6 @@
 {
+	"avFillCopy": "คัดลอกเซลล์",
+	"avFillSeries": "เติมชุดข้อมูล",
 	"childPageCreatedWithoutLink": "สร้างหน้าย่อยแล้วโดยไม่ได้แทนที่ย่อหน้า",
 	"childPage": "หน้า",
 	"deleteAllSubDocs": "ลบเอกสารย่อยทั้งหมด",

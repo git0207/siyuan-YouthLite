@@ -1,4 +1,6 @@
 {
+	"avFillCopy": "セルのコピー",
+	"avFillSeries": "連続データ",
 	"childPageCreatedWithoutLink": "子ページを作成しました。元の段落は変更していません。",
 	"childPage": "ページ",
 	"deleteAllSubDocs": "すべての子ドキュメントを削除",

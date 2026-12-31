@@ -116,7 +116,21 @@ const checkClicks = async (code: string, mobile: boolean) => {
             this.element.remove();
         }
     }
+    const seed = {rowIndex: 0, rowID: "row", cell: {id: "filled", value: {type: "text"}}};
+    let fillSelection = [seed];
+    const fills: string[] = [];
+    const choices: Array<{click: () => void}> = [];
     const dependencies = {
+        getAVSelectedCells: () => fillSelection,
+        selectAVDragFillRange: () => {
+            fillSelection = [seed, {...seed, rowIndex: 1, rowID: "next"}];
+            return true;
+        },
+        dragFillCellsValue: (...args: unknown[]) => fills.push(String(args[4] ?? "copy")),
+        MenuItem: class {
+            constructor(public element: unknown) {}
+        },
+        toggleMenu: (options: {build: (menu: unknown) => void}) => options.build({append: choices.push.bind(choices)}),
         Constants: {SIZE_DRAG_THRESHOLD: 5, KEYCODELIST: {32: " ", 45: "Insert"}},
         protyle, isMobile: () => mobile, isOnlyMeta: (event: MouseEvent) => event.ctrlKey || event.metaKey,
         shouldUseNativeTextMenu: () => false, focusSideBlock() {},
@@ -403,6 +417,35 @@ const checkClicks = async (code: string, mobile: boolean) => {
         protyle.disabled = false;
         row.classList.remove("av__row--select");
     }
+    clear();
+    const origin = block.querySelector<HTMLElement>('[data-id="filled"]');
+    const destination = origin.cloneNode(true) as HTMLElement;
+    destination.dataset.id = "next-cell";
+    origin.after(destination);
+    const drag = () => {
+        fillSelection = [seed];
+        choices.length = 0;
+        dependencies.addDragFill(origin);
+        send("mousedown", origin.querySelector(".av__drag-fill"));
+        send("mousemove", destination, 100, 80);
+        send("mouseup", destination, 100, 80);
+        send("click", block);
+    };
+    drag();
+    if (mobile) {
+        check(!choices.length && fills.join() === "copy", "mobile keeps direct copy");
+    } else {
+        check(choices.length === 2 && !fills.length, "desktop waits for a fill choice");
+        fillSelection = [];
+        choices[1].click();
+        check(!fills.length, "a stale fill menu cannot write another selection");
+        drag();
+        choices[1].click();
+        drag();
+        choices[0].click();
+        check(fills.join() === "down,copy", "desktop dispatches series and copy separately");
+    }
+    destination.remove();
     const embed = document.createElement("div");
     embed.dataset.type = "NodeBlockQueryEmbed";
     embed.dataset.nodeId = "embed";

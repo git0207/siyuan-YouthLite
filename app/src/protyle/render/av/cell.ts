@@ -57,6 +57,7 @@ import {
     setAVBatchDisplayValue
 } from "./batchValue";
 import {createAVDragFillOperation, genAVDragFillValue, rebindAVCellValue} from "./dragFillValue";
+import {createAVFillSeries} from "./fillSeries";
 import {
     getAVRichTextPreviewHTML,
     getAVTextCopyContent,
@@ -1979,8 +1980,20 @@ export const getPositionByCellElement = (cellElement: HTMLElement) => {
 
 export const dragFillCellsValue = (protyle: IProtyle, nodeElement: HTMLElement, originData: {
     [key: string]: IAVCellValue[]
-}, originCellIds: string[]) => {
+}, originCellIds: string[], seriesDirection?: "up" | "down") => {
     nodeElement.querySelector(".av__drag-fill")?.remove();
+    const rows = Object.values(originData);
+    const series = new Map<string, ReturnType<typeof createAVFillSeries>>();
+    const sourceAt = (key: string, col: number, index: number, count: number) => {
+        const getColumn = (row: IAVCellValue[]) => row.some(value => value.keyID) ?
+            row.find(value => value.keyID === key) : row[col];
+        if (seriesDirection) {
+            if (!series.has(key)) series.set(key, createAVFillSeries(rows.map(getColumn)));
+            const value = series.get(key)?.(seriesDirection === "up" ? index - count : rows.length + index);
+            if (value) return value;
+        }
+        return getColumn(rows[index % rows.length]);
+    };
     const blockID = getAVHostBlockID(nodeElement);
     const doOperations: IOperation[] = [];
     const undoOperations: IOperation[] = [];
@@ -1995,7 +2008,6 @@ export const dragFillCellsValue = (protyle: IProtyle, nodeElement: HTMLElement, 
     if (selectedCells.length > 0) {
         const data = getAVData(nodeElement);
         if (!data || !canEditAVHost(nodeElement, protyle)) return;
-        const originKeys = Object.keys(originData);
         const targetRows = new Map<string, IAVSelectedCell[]>();
         selectedCells.forEach(cell => {
             if ((cell.cell.id && originCellIds.includes(cell.cell.id)) || originData[cell.rowID]) return;
@@ -2006,9 +2018,7 @@ export const dragFillCellsValue = (protyle: IProtyle, nodeElement: HTMLElement, 
         });
         Array.from(targetRows.values()).forEach((cells, rowIndex) => {
             cells.forEach((selectedCell, colIndex) => {
-                const originValues = originData[originKeys[rowIndex % originKeys.length]];
-                const originValue = originValues?.some(value => value.keyID) ?
-                    originValues.find(value => value.keyID === selectedCell.colID) : originValues?.[colIndex];
+                const originValue = sourceAt(selectedCell.colID, colIndex, rowIndex, targetRows.size);
                 const target = resolveAVSelectedCell(data, selectedCell);
                 if (!originValue || !target || originValue.type !== target.column.type ||
                     isAVReadonlyType(target.column.type) ||
@@ -2058,9 +2068,8 @@ export const dragFillCellsValue = (protyle: IProtyle, nodeElement: HTMLElement, 
         newData[rowElement.dataset.id].push(value);
     });
     const avID = nodeElement.dataset.avId;
-    const originKeys = Object.keys(originData);
     const iconView = getAVData(nodeElement)?.view;
-    Object.keys(newData).forEach((rowID, index) => {
+    Object.keys(newData).forEach((rowID, index, targets) => {
         newData[rowID].forEach((item, cellIndex) => {
             if (isAVReadonlyType(item.type) ||
                 (item.type === "block" && item.element.getAttribute("data-detached") !== "true")) {
@@ -2068,7 +2077,7 @@ export const dragFillCellsValue = (protyle: IProtyle, nodeElement: HTMLElement, 
             }
             // https://ld246.com/article/1707975507571 数据库下拉填充数据后异常
             const keyID = item.colId;
-            const originValue = originData[originKeys[index % originKeys.length]]?.[cellIndex];
+            const originValue = sourceAt(keyID, cellIndex, index, targets.length);
             if (!originValue) {
                 return;
             }
