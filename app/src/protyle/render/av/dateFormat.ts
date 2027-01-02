@@ -190,6 +190,62 @@ export const parseDateValue = (value: string, format: TAVDateFormat = "", allowL
     };
 };
 
+// 年份在末尾时，只有月日都不超过 12 且不相等的日期需要指定顺序。
+export const parseAVPastedDate = (text: string, format: TAVDateFormat): IAVCellDateValue | undefined => {
+    const match = text.trim().match(/^(\d{1,4})([-/.年])(\d{1,2})([-/.月])(\d{1,4})(日?)(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (!match) return;
+    const [, first, sep, middle, secondSep, last, suffix, hour, minute, second] = match;
+    if (sep === "年" ? secondSep !== "月" || !suffix : sep !== secondSep || suffix) return;
+    let year = first;
+    let month = middle;
+    let day = last;
+    if (first.length !== 4) {
+        if (last.length !== 4 || sep === "年") return;
+        year = last;
+        if (Number(first) === Number(middle) || Number(middle) > 12 || (Number(first) <= 12 && format === "month-day-year")) {
+            month = first;
+            day = middle;
+        } else if (format === "day-month-year" || Number(first) > 12) {
+            day = first;
+        } else {
+            return;
+        }
+    }
+    const date = parseDateValue(year + "-" + month + "-" + day + (hour ? " " + hour + ":" + minute : ""), "", false);
+    if (!date.isNotEmpty || Number(second) > 59) return;
+    if (second) date.content += Number(second) * 1000;
+    return date;
+};
+
+export type TAVPasteDateOrder = "month-day-year" | "day-month-year";
+
+export const getAVPasteDateOrder = (values: (string | IAVCellValue)[], excelDates: string[] = []):
+    {order?: TAVPasteDateOrder, sample?: string} => {
+    let sample: string;
+    const orders = new Set<TAVPasteDateOrder>();
+    values.forEach((value, index) => {
+        if (typeof value !== "string") return;
+        const match = value.trim().match(/^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})(?:$|[\sT])/);
+        if (!match || Number(match[1]) === Number(match[3])) return;
+        const excelDate = excelDates[index];
+        if (excelDate) {
+            // 底层日期直接用于写入，同时可用来推断同列中只有显示文本的日期。
+            const month = Number(excelDate.slice(5, 7));
+            const day = Number(excelDate.slice(8, 10));
+            if (excelDate.slice(0, 4) !== match[4]) return;
+            if (Number(match[1]) === month && Number(match[3]) === day) orders.add("month-day-year");
+            if (Number(match[1]) === day && Number(match[3]) === month) orders.add("day-month-year");
+            return;
+        }
+        if (!parseAVPastedDate(value, "month-day-year")) return;
+        if (Number(match[1]) > 12) orders.add("day-month-year");
+        else if (Number(match[3]) > 12) orders.add("month-day-year");
+        else sample ||= value.trim();
+    });
+    if (!sample) return {};
+    return orders.size === 1 ? {order: orders.values().next().value} : {sample};
+};
+
 export const getLabelByDateFormat = (format: TAVDateFormat = "") => {
     if (format === "lunar") {
         return window.siyuan.languages._attrView.lunarCalendar;

@@ -25,13 +25,14 @@ import {blockRender} from "../render/blockRender";
 import {highlightRender} from "../render/highlightRender";
 import {fetchPost, fetchSyncPost} from "../../util/fetch";
 import {withFetchTimeout} from "../../util/fetchTimeout";
-import {isDynamicRef} from "../../util/functions";
+import {isDynamicRef, isMobile} from "../../util/functions";
 import {getPdfAnnotationReference} from "../../editor/pdfAssetLink";
 import {insertHTML} from "./insertHTML";
 import {scrollCenter} from "../../util/highlightById";
 import {hideElements} from "../ui/hideElements";
 import {showMessage} from "../../dialog/message";
 import {avRender} from "../render/av/render";
+import {preserveExcelDates} from "../render/av/paste";
 import {filterPastedAVViewTabs} from "../render/av/viewVisibility";
 import {cellScrollIntoView, getCellText} from "../render/av/cell";
 import {captureAVAssetUploadHandler} from "../render/av/asset";
@@ -1091,6 +1092,9 @@ export const paste = async (protyle: IProtyle, event: (ClipboardEvent | DragEven
     if (!siyuanHTML) {
         // process word
         const doc = new DOMParser().parseFromString(textHTML, "text/html");
+        if (initialBlockElement?.classList.contains("av") && /x:num\s*=|data-av-excel-date/i.test(textHTML) && !isMobile()) {
+            preserveExcelDates(doc, /<x:Date1904\s*\/?>/i.test(textHTML));
+        }
         // 在移除文档头之前解析来源，避免将网页根路径当成本地绝对路径。
         const sourceURL = getHTMLAssetSourceURL(textHTML, doc.querySelector("base[href]")?.getAttribute("href"));
         normalizePictureImages(doc, sourceURL);

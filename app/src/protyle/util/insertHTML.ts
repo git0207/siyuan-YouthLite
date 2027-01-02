@@ -32,7 +32,7 @@ import {createAVLocationFromText, createAVLocationReplacement} from "../render/a
 import {highlightRender} from "../render/highlightRender";
 import {scrollCenter} from "../../util/highlightById";
 import {updateAttrViewCellAnimation, updateAVName} from "../render/av/action";
-import {getDefaultDateFormat} from "../render/av/dateFormat";
+import {formatDateDisplay, getAVPasteDateOrder, getDefaultDateFormat, getLabelByDateFormat, parseAVPastedDate, TAVPasteDateOrder} from "../render/av/dateFormat";
 import {genCellValue, genCellValueByElement, updateCellsValue} from "../render/av/cell";
 import {getAVBindingOperations} from "../render/av/binding";
 import {input} from "../wysiwyg/input";
@@ -293,6 +293,37 @@ const confirmAVPasteHeader = () => {
     });
 };
 
+const chooseAVPasteDateOrder = (columnName: string, sample: string, block: HTMLElement) => new Promise<TAVPasteDateOrder | undefined>(resolve => {
+    const avID = block.dataset.avId;
+    const viewID = block.getAttribute(Constants.CUSTOM_SY_AV_VIEW);
+    const dialog = new AdaptiveDialog({
+        title: window.siyuan.languages._attrView.dateFormat,
+        content: `<div class="b3-dialog__content">
+    <div class="ft__breakword" data-sample></div>
+    <div class="fn__hr"></div>
+    <button class="b3-button b3-button--outline fn__block" data-order="month-day-year"></button>
+    <div class="fn__hr"></div>
+    <button class="b3-button b3-button--outline fn__block" data-order="day-month-year"></button>
+</div>
+<div class="b3-dialog__action"><button class="b3-button b3-button--cancel">${window.siyuan.languages.cancel}</button></div>`,
+        width: "420px",
+        destroyCallback: () => resolve(undefined),
+    });
+    dialog.element.querySelector("[data-sample]").textContent = [columnName, sample].filter(Boolean).join(" · ");
+    for (const order of ["month-day-year", "day-month-year"] as const) {
+        const button = dialog.element.querySelector<HTMLButtonElement>(`[data-order="${order}"]`);
+        button.textContent = getLabelByDateFormat(order) + " → " + formatDateDisplay(parseAVPastedDate(sample, order).content);
+        button.addEventListener("click", () => {
+            if (block.isConnected && block.dataset.avId === avID && block.getAttribute(Constants.CUSTOM_SY_AV_VIEW) === viewID) {
+                resolve(order);
+            }
+            dialog.destroy();
+        });
+    }
+    dialog.element.querySelector(".b3-button--cancel").addEventListener("click", () => dialog.destroy());
+    dialog.focusWhenReady(() => dialog.element.querySelector<HTMLButtonElement>("[data-order]"));
+});
+
 const pasteAVMatrix = async (options: {
     values: TAVPasteValue[][],
     protyle: IProtyle,
@@ -301,7 +332,7 @@ const pasteAVMatrix = async (options: {
     start?: IAVSelectedCell,
     columns: IAVColumn[],
     html: string,
-    cellHTML?: string[][],
+    sourceCells?: Element[][],
     header?: string[],
 }) => {
     const startRowElement = options.startCell ?
@@ -386,6 +417,21 @@ const pasteAVMatrix = async (options: {
         showMessage(window.siyuan.languages.locationPasteInEditor, 6000, "error");
         return;
     }
+    // 所有日期列都确认后再改动表结构和单元格，取消任一列时整次粘贴都不写入。
+    const dateOrders = new Map<number, TAVPasteDateOrder>();
+    for (let j = 0; j < Math.min(sourceWidth, availableColumns.length); j++) {
+        const column = availableColumns[j];
+        if (column.type !== "date" || isMobile()) continue;
+        const {order, sample} = getAVPasteDateOrder(options.values.map(row => row[j]),
+            options.sourceCells?.map(row => row[j]?.getAttribute("data-av-excel-date")));
+        if (sample) {
+            const choice = await chooseAVPasteDateOrder(options.header?.[j] || column.name, sample, options.blockElement);
+            if (!choice || options.protyle.disabled) return;
+            dateOrders.set(j, choice);
+        } else if (order) {
+            dateOrders.set(j, order);
+        }
+    }
     const usedNames = new Set(options.columns.map(column => column.name));
     const changedCellColumnIDs = new Set<string>();
     const targetColumns: IAVPasteTargetColumn[] = [];
@@ -411,8 +457,9 @@ const pasteAVMatrix = async (options: {
             const readonly = isAVReadonlyType(currentColumn.type);
             const oldColumn = {...currentColumn};
             const nextName = options.header && headerName && !readonly ? headerName : currentColumn.name;
+            // 桌面端保留空日期列和数字列的类型，避免带格式的 Excel 数据在解析前被改成文本。
             const nextType = options.header && inferableKeyIDs.has(currentColumn.id) &&
-            currentColumn.type !== "block" && !readonly
+                currentColumn.type !== "block" && !readonly && (isMobile() || !["date", "number"].includes(currentColumn.type))
                 ? inferredType
                 : currentColumn.type;
             const compactWidth = options.header && (!oldColumn.width || oldColumn.width === "200px")
@@ -601,10 +648,13 @@ const pasteAVMatrix = async (options: {
                     continue;
                 }
                 const isNewRow = newRowIDSet.has(pasteRows[i].id);
-                const pasteValue = getAVPasteValueForType(options.values[i][j], targetColumn.column.type);
+                const sourceCell = options.sourceCells?.[i]?.[j];
+                const excelDate = sourceCell?.getAttribute("data-av-excel-date");
+                const pasteValue = getAVPasteValueForType(options.values[i][j], targetColumn.column.type,
+                    excelDate && !isMobile() ? excelDate : undefined);
                 const operations = await updateCellsValue(options.protyle, options.blockElement, pasteValue,
-                    [cellElement], options.columns, options.cellHTML?.[i]?.[j] || options.html,
-                    true, isNewRow || targetColumn.isNew || targetColumn.typeChanged, true, undefined, false);
+                    [cellElement], options.columns, sourceCell?.outerHTML || options.html,
+                    true, isNewRow || targetColumn.isNew || targetColumn.typeChanged, true, undefined, false, false, dateOrders.get(j));
                 if (operations.doOperations.length > 0) {
                     cellDoOperations.push(...operations.doOperations);
                     const hasCellUpdate = operations.doOperations.some(operation => operation.action === "updateAttrViewCell");
@@ -694,7 +744,7 @@ const processAV = (range: Range, html: string, protyle: IProtyle, blockElement: 
     const tempElement = document.createElement("template");
     tempElement.innerHTML = html;
     let values: TAVPasteValue[][] = [];
-    const cellHTML: string[][] = [];
+    const sourceCells: Element[][] = [];
     let headerCandidate = false;
     if (html.endsWith("]") && html.startsWith("[")) {
         try {
@@ -714,7 +764,7 @@ const processAV = (range: Range, html: string, protyle: IProtyle, blockElement: 
                 return;
             }
             const rowValues: TAVPasteValue[] = [];
-            const rowHTML: string[] = [];
+            const rowCells: Element[] = [];
             Array.from(item.children).forEach(cell => {
                 if (cell.tagName === "TD" || cell.tagName === "TH") {
                     const links = Array.from(cell.querySelectorAll<HTMLElement>(
@@ -726,17 +776,17 @@ const processAV = (range: Range, html: string, protyle: IProtyle, blockElement: 
                     const unlinkedCell = cell.cloneNode(true) as HTMLElement;
                     unlinkedCell.querySelectorAll('a[href], [data-type~="a"][data-href]').forEach(link => link.remove());
                     rowValues.push(getAVPasteCellValue(cell.textContent, links, unlinkedCell.textContent));
-                    rowHTML.push(cell.outerHTML);
+                    rowCells.push(cell);
                 }
             });
             if (rowValues.length > 0) {
                 values.push(rowValues);
-                cellHTML.push(rowHTML);
+                sourceCells.push(rowCells);
             }
         });
         const contentRowCount = getAVPasteContentRowCount(values);
         values.length = contentRowCount;
-        cellHTML.length = contentRowCount;
+        sourceCells.length = contentRowCount;
         headerCandidate = isAVPasteHeaderCandidate(values, headerCandidate);
     }
     const avID = blockElement.dataset.avId;
@@ -762,7 +812,7 @@ const processAV = (range: Range, html: string, protyle: IProtyle, blockElement: 
                     start: stableStartCell,
                     columns,
                     html,
-                    cellHTML: useHeader ? cellHTML.slice(1) : cellHTML,
+                    sourceCells: useHeader ? sourceCells.slice(1) : sourceCells,
                     header,
                 });
             }
@@ -795,35 +845,28 @@ const processAV = (range: Range, html: string, protyle: IProtyle, blockElement: 
         }
         const normalizedText = textRows.join("\n");
         const textJSON = textRows.map(row => row.split("\t"));
-        if (selectedRowCells.length > 0 && textJSON.length === 1 && textJSON[0].length === 1) {
-            updateCellsValue(protyle, blockElement as HTMLElement, normalizedText, undefined, columns, html,
-                false, false, false, selectedRowCells);
-            return;
-        }
-        if (cellElements.length > 0) {
+        if (cellElements.length > 0 || stableStartCell) {
             if (textJSON.length === 1 && textJSON[0].length === 1) {
-                updateCellsValue(protyle, blockElement as HTMLElement, normalizedText,
-                    selectedCells.length > 0 ? undefined : cellElements, columns, html);
+                const targets = selectedCells.length ? selectedCells : selectedRowCells;
+                const dateColumn = targets.find(cell => cell.column.type === "date")?.column ||
+                    columns.find(column => column.type === "date" && cellElements.some(cell => cell.dataset.colId === column.id));
+                let order: TAVPasteDateOrder;
+                if (dateColumn && !isMobile()) {
+                    const {sample} = getAVPasteDateOrder([normalizedText]);
+                    if (sample) {
+                        order = await chooseAVPasteDateOrder(dateColumn.name, sample, blockElement);
+                        if (!order || protyle.disabled) return;
+                    }
+                }
+                updateCellsValue(protyle, blockElement, normalizedText, targets.length ? undefined : cellElements, columns, html,
+                    false, false, false, targets, true, false, order);
+                if (selectedRowCells.length) return;
             } else {
                 await pasteAVMatrixWithSkeleton({
                     values: textJSON,
                     protyle,
                     blockElement,
                     startCell: cellElements[0],
-                    start: stableStartCell,
-                    columns,
-                    html,
-                });
-            }
-            document.querySelector(".av__panel")?.remove();
-        } else if (stableStartCell) {
-            if (textJSON.length === 1 && textJSON[0].length === 1) {
-                updateCellsValue(protyle, blockElement as HTMLElement, normalizedText, undefined, columns, html);
-            } else {
-                await pasteAVMatrixWithSkeleton({
-                    values: textJSON,
-                    protyle,
-                    blockElement,
                     start: stableStartCell,
                     columns,
                     html,

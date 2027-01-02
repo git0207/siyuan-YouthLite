@@ -1,5 +1,9 @@
 import {describe, it} from "node:test";
 import * as assert from "node:assert/strict";
+import {join} from "node:path";
+import {readFileSync} from "node:fs";
+import {ScriptTarget, transpileModule} from "typescript";
+import {browserSources, canRunBrowser, runBrowserCase} from "../../../datePicker/test/browser";
 import {
     compactAVCellOperations,
     getAVNestedPasteItemIDs,
@@ -12,6 +16,77 @@ import {
     isAVPasteHeaderCandidate,
     shouldShowAVPasteSkeleton,
 } from "./paste";
+
+it("Excel date metadata survives HTML parsing and only affects date columns", {skip: !canRunBrowser}, async () => {
+    const result = await runBrowserCase(async sources => {
+        const api = {} as typeof import("./paste");
+        new Function("exports", sources.paste)(api);
+        const read = (date1904: boolean) => {
+            const doc = new DOMParser().parseFromString('<style>.xl65 {mso-number-format:"Short Date";}</style>' +
+                '<table><tr><td class="xl65" x:num="45351.5">2/29/24</td><td x:num="45351">45351</td></tr>' +
+                '<tr><td style="mso-number-format:yyyy/mm/dd" x:num="61">3/1/00</td>' +
+                '<td class="xl65" x:num="60">invalid</td></tr></table>', "text/html");
+            api.preserveExcelDates(doc, date1904);
+            const template = document.createElement("template");
+            template.innerHTML = doc.body.innerHTML;
+            return Array.from(template.content.querySelectorAll("td"), cell =>
+                api.getAVPasteValueForType(cell.textContent, "date", cell.dataset.avExcelDate));
+        };
+        return JSON.stringify([read(false), read(true)[0], api.getAVPasteValueForType("2/29/24", "text", "2024-02-29")]);
+    }, browserSources({paste: join(__dirname, "paste.ts")}), "", {show: false});
+    assert.match(result, /\[\["2024-02-29T12:00:00","45351","1900-03-01","invalid"\],"2028-03-01T12:00:00","2\/29\/24"\]/);
+});
+
+it("date paste previews both orders and cancels the entire matrix before writing", {skip: !canRunBrowser}, async () => {
+    const source = readFileSync("src/protyle/util/insertHTML.ts", "utf8");
+    const sources = browserSources({dates: join(__dirname, "dateFormat.ts"), paste: join(__dirname, "paste.ts")});
+    sources.matrix = transpileModule(source.slice(source.indexOf("const chooseAVPasteDateOrder ="),
+        source.indexOf("const pasteAVMatrixWithSkeleton =")), {compilerOptions: {target: ScriptTarget.ES2021}}).outputText;
+    const result = await runBrowserCase(async scripts => {
+        const api = {} as typeof import("./dateFormat") & typeof import("./paste");
+        for (const code of [scripts.dates, scripts.paste]) new Function("exports", "require", code)(api, () => ({}));
+        const columns = [{id: "a", type: "text"}, {id: "b", type: "date", name: "Date"}];
+        const view = {columns, rows: [{id: "r", cells: [] as IAVCell[]}]};
+        document.body.innerHTML = '<div class="av__body"><div class="av__row" data-id="r">' +
+            '<div class="av__cell" data-col-id="a"></div><div class="av__cell" data-col-id="b"></div></div></div>';
+        const writes: string[] = [];
+        const deps = {
+            ...api, Constants: {CUSTOM_SY_AV_VIEW: "view"}, isMobile: () => false, isAVReadonlyType: () => false,
+            window: {siyuan: {languages: {_attrView: {dateFormat: "Format"}, cancel: "Cancel"}}},
+            fetchSyncPost: async () => ({code: 0, data: {view}}),
+            getAVColumnTextMeasurer() {}, restoreAVPasteCellPlaceholders() {}, removePlaceholderRows() {},
+            updateCellsValue: async (...args: unknown[]) => {
+                writes.push(String(args[12] || args[2]));
+                return {doOperations: [] as IOperation[]};
+            },
+            AdaptiveDialog: class {
+                element = document.createElement("div");
+                constructor(private options: {content: string, destroyCallback: () => void}) {
+                    this.element.innerHTML = options.content;
+                    document.body.append(this.element);
+                }
+                focusWhenReady() {}
+                destroy() {
+                    this.element.remove();
+                    this.options.destroyCallback();
+                }
+            },
+        };
+        const paste = new Function(...Object.keys(deps), scripts.matrix + "\nreturn pasteAVMatrix;")(...Object.values(deps));
+        for (const selector of [".b3-button--cancel", '[data-order="month-day-year"]', '[data-order="day-month-year"]']) {
+            const pending = paste({columns, values: [["note", "11/1/2026"]], protyle: {}, blockElement: document.body,
+                start: {rowID: "r", colID: "a", rowIndex: 0, groupID: ""}});
+            await Promise.resolve();
+            const labels = Array.from(document.querySelectorAll("[data-order]"), el => el.textContent);
+            if (labels.join() !== "MM/DD/YYYY → 2026-11-01,DD/MM/YYYY → 2026-01-11") throw new Error(labels.join());
+            document.querySelector<HTMLElement>(selector).click();
+            await pending;
+            if (selector.startsWith(".") && writes.length) throw new Error("cancel wrote values");
+        }
+        return writes.join();
+    }, sources, "", {show: false});
+    assert.match(result, /note,month-day-year,note,day-month-year/);
+});
 
 it("tree paste addresses the visible page order, includes context and deduplicates repeated occurrences", () => {
     const rows = [{id: "context", hierarchy: {context: true}}, {id: "child-201"},

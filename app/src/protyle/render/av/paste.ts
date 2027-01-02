@@ -66,7 +66,38 @@ export const getAVPasteCellValue = (content: string, links: Array<{content: stri
     };
 };
 
-export const getAVPasteValueForType = (value: string | IAVCellValue, type: TAVCol) => {
+// Excel 常把日期格式放在 head 中的 .xlNN 样式里，提取正文前先保留日期值，不改原显示文本。
+export const preserveExcelDates = (doc: Document, date1904: boolean) => {
+    const dateFormat = (style: string) => {
+        const format = style.match(/mso-number-format\s*:\s*([^;}]+)/i)?.[1] || "";
+        return /\b(?:short|long|medium)\s+date\b|yy|dd|d[\\/\-.]+m|m[\\/\-.]+d/i.test(format);
+    };
+    const classes = new Set<string>();
+    doc.querySelectorAll("style").forEach(style => {
+        for (const match of style.textContent.matchAll(/\.(xl\d+)\s*\{([^}]*)}/gi)) {
+            if (dateFormat(match[2])) classes.add(match[1]);
+        }
+    });
+    doc.querySelectorAll<HTMLElement>("td, th").forEach(cell => {
+        cell.removeAttribute("data-av-excel-date");
+        const raw = cell.getAttribute("x:num")?.trim();
+        if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) return;
+        const text = cell.textContent.trim();
+        if (!dateFormat(cell.getAttribute("style") || "") && !Array.from(cell.classList).some(name => classes.has(name)) &&
+            !/^\d{1,4}[-/.年]\d{1,2}[-/.月]\d{1,4}/.test(text)) return;
+        const serial = Number(raw);
+        // 1900 日期系统的第 60 天是不存在的 2 月 29 日。按日历分量传递，避免本地时区偏移。
+        if (serial < (date1904 ? 0 : 1) || serial >= 2958466 || (!date1904 && Math.floor(serial) === 60)) return;
+        const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
+        const date = new Date(epoch + Math.round(serial * 86400) * 1000);
+        if (date.getUTCFullYear() > 9999) return;
+        const timed = !Number.isInteger(serial) || /\d:\d{2}/.test(text);
+        cell.dataset.avExcelDate = date.toISOString().slice(0, timed ? 19 : 10);
+    });
+};
+
+export const getAVPasteValueForType = (value: string | IAVCellValue, type: TAVCol, excelDate?: string) => {
+    if (type === "date" && excelDate) return excelDate;
     if (typeof value === "string" || value.type !== "mAsset" || type === "mAsset") {
         return value;
     }

@@ -9,7 +9,7 @@ import {canEditAVHost, getAVHost, getAVHostBlockID, getAVHostIdentity, getAVRela
 import {openMenuPanel} from "./openMenuPanel";
 import {updateAttrViewCellAnimation} from "./action";
 import {isNotCtrl} from "../../util/compatibility";
-import {isDynamicRef, objEquals} from "../../../util/functions";
+import {isDynamicRef, isMobile, objEquals} from "../../../util/functions";
 import {fetchPost, fetchSyncPost} from "../../../util/fetch";
 import {focusBlock} from "../../util/selection";
 import {focusByRange} from "../../util/selectionOffsets";
@@ -23,7 +23,7 @@ import {getAssetExtension, getAssetName} from "../../../util/pathName";
 import {mergeAddOption} from "./select";
 import {escapeAriaLabel, escapeAttr, escapeHtml, escapeHtmlTextAndAttr} from "../../../util/escape";
 import {electronUndo} from "../../undo";
-import {formatDateDisplay, formatDateValue, parseDateValue} from "./dateFormat";
+import {formatDateDisplay, formatDateValue, parseAVPastedDate, parseDateValue, TAVPasteDateOrder} from "./dateFormat";
 import {getFieldIdByCellElement} from "./row";
 import {getFieldsByData} from "./view";
 import {getCompressURL, removeCompressURL} from "../../../util/image";
@@ -514,6 +514,22 @@ export const genCellValue = (colType: TAVCol, value: string | any, dateFormat: T
         }
     }
     return cellValue;
+};
+
+const normalizePastedAmount = (text: string) => {
+    const value = text.trim();
+    const accounting = value.startsWith("(") && value.endsWith(")");
+    const amount = accounting ? value.slice(1, -1).trim() : value;
+    const match = amount.match(/^([+-]?)\s*(?:\p{Sc}\s*([+-]?)\s*)?([\d.,eE+-]+)$/u);
+    if (!match || (match[1] && match[2]) || (accounting && (match[1] || match[2]))) {
+        return;
+    }
+    // 先校验千位分组，再移除逗号，避免把小数逗号或残缺金额误写成其他数值。
+    if (!/^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(match[3])) {
+        return;
+    }
+    const normalized = (accounting ? "-" : match[1] || match[2] || "") + match[3].replace(/,/g, "");
+    return Number.isFinite(Number(normalized)) ? normalized : undefined;
 };
 
 export const cellScrollIntoView = (blockElement: HTMLElement, cellElement: Element, onlyHeight = true) => {
@@ -1274,7 +1290,8 @@ const updateCellValueByInput = async (protyle: IProtyle, type: TAVCol, blockElem
 export const updateCellsValue = async (protyle: IProtyle, nodeElement: HTMLElement, value?: any,
                                        cElements?: HTMLElement[], columns?: IAVColumn[], html?: string, getOperations = false,
                                        forceOperation = false, replaceSelectValues = false,
-                                       stableCells?: IAVSelectedCell[], updateElements = true, awaitSave = false) => {
+                                       stableCells?: IAVSelectedCell[], updateElements = true, awaitSave = false,
+                                       pasteDateOrder?: TAVPasteDateOrder) => {
     const doOperations: IOperation[] = [];
     const undoOperations: IOperation[] = [];
     const updateSavedElements: Array<() => void> = [];
@@ -1511,6 +1528,15 @@ export const updateCellsValue = async (protyle: IProtyle, nodeElement: HTMLEleme
                     {text: "", json: [] as IAVCellValue[][]};
             }
         }
+        if (type === "number" && html !== undefined && typeof newValue === "string" && newValue.trim() && !isMobile()) {
+            newValue = normalizePastedAmount(newValue);
+            if (newValue === undefined) {
+                continue;
+            }
+        }
+        if (type === "date" && html !== undefined && typeof newValue === "string" && !isMobile()) {
+            newValue = parseAVPastedDate(newValue, pasteDateOrder || column?.dateFormat) || newValue;
+        }
         let cellValue: IAVCellValue;
         if (typeof newValue === "object" && newValue.type) {
             cellValue = transformCellValue(type, newValue);
@@ -1545,7 +1571,7 @@ export const updateCellsValue = async (protyle: IProtyle, nodeElement: HTMLEleme
             undoOperations.push(...operations.undoOperations);
         }
         if (type === "date") {
-            if (!(value && typeof value === "object" && typeof value.isNotTime === "boolean")) {
+            if (!(newValue && typeof newValue === "object" && typeof newValue.isNotTime === "boolean")) {
                 if (column?.date) {
                     cellValue.date.isNotTime = !column.date.fillSpecificTime;
                 }
