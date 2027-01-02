@@ -295,10 +295,17 @@ const backlinkRefs = `(SELECT r.* FROM refs r WHERE CASE
           AND p.type = 'p' AND child.type = 'd' AND p.markdown = r.markdown
           AND child.path = substr(p.path,1,length(p.path)-3) || '/' || child.id || '.sy'
           AND (instr(p.ial, ' custom-sy-child-page="' || p.id || ':' || child.id || '"') > 0
-               OR (instr(p.ial, ' custom-sy-child-page=') = 0 AND p.parent_id = p.root_id
-                   AND (substr(p.id,1,14) = substr(child.id,1,14) OR ` + legacyChildBatch + `)
+               OR (instr(p.ial, ' custom-sy-child-page=') = 0
+                   AND ((p.parent_id = p.root_id AND (substr(p.id,1,14) = substr(child.id,1,14) OR ` + legacyChildBatch + `))
+                        OR ` + legacyHeadingDatabaseEntry + `)
                    AND NOT ` + competingChildEntry + `))
     ) ELSE 1 END) AS refs`
+
+// 历史账本的多维表入口按月份分组，标题会成为段落的索引父块。仅兼容与表页同秒创建的入口。
+const legacyHeadingDatabaseEntry = `(substr(p.id,1,14) = substr(child.id,1,14)
+    AND EXISTS (SELECT 1 FROM blocks h WHERE h.id = p.parent_id AND h.type = 'h'
+                AND h.root_id = p.root_id AND h.box = p.box)
+    AND EXISTS (SELECT 1 FROM blocks av WHERE av.root_id = child.id AND av.box = child.box AND av.type = 'av'))`
 
 const legacyChildBatch = `EXISTS (
     SELECT DISTINCT target.id FROM blocks peer CROSS JOIN blocks target ON target.id = substr(peer.markdown,3,22)
